@@ -75,6 +75,7 @@ public class SendEarthquakeEmailJob
 			? $"{earthquakes[0].Magnitude:0.0} büyüklüğünde deprem: {earthquakes[0].Place}"
 			: $"{earthquakes.Count} yeni deprem";
 
-		await _emailService.SendAsync(subscriber.Email, subject, body, cancellationToken);
+		// Aynı linki mail başlığına da veriyoruz: Gmail'deki "Unsubscribe" butonu da bizim sayfamıza gelsin
+		await _emailService.SendAsync(subscriber.Email, subject, body, unsubscribeLink, cancellationToken);
 	}
 }

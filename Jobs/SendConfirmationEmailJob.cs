@@ -47,6 +47,6 @@ public class SendConfirmationEmailJob
 			<p style="color:#666">Bu kaydı siz yapmadıysanız bu maili görmezden gelin, onaylamadıkça size hiçbir bildirim gönderilmez.</p>
 			""";
 
-		await _emailService.SendAsync(subscriber.Email, "Deprem bildirimi aboneliğinizi onaylayın", body, cancellationToken);
+		await _emailService.SendAsync(subscriber.Email, "Deprem bildirimi aboneliğinizi onaylayın", body, cancellationToken: cancellationToken);
 	}
 }
