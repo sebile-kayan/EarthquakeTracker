@@ -11,6 +11,7 @@ public class AppDbContext : DbContext
 
 	public DbSet<Earthquake> Earthquakes => Set<Earthquake>();
 	public DbSet<Alert> Alerts => Set<Alert>();
+	public DbSet<Subscriber> Subscribers => Set<Subscriber>();
 
 	protected override void OnModelCreating(ModelBuilder modelBuilder)
 	{
@@ -22,8 +23,10 @@ public class AppDbContext : DbContext
 
 			entity.Property(e => e.Place)
 				  .HasMaxLength(250);
+			entity.Property(e => e.Province)
+				  .HasMaxLength(100);
 
-			// Aynı USGS depremi iki kez kaydedilemez
+			// Aynı AFAD depremi iki kez kaydedilemez
 			entity.HasIndex(e => e.ExternalId)
 				  .IsUnique();
 
@@ -41,6 +44,24 @@ public class AppDbContext : DbContext
 				  .WithOne(e => e.Alert)
 				  .HasForeignKey<Alert>(a => a.EarthquakeId)
 				  .OnDelete(DeleteBehavior.Cascade); //Ana kayda bağlı alttakiler de silinir.
+		});
+
+		modelBuilder.Entity<Subscriber>(entity =>
+		{
+			entity.Property(s => s.Email)
+				  .HasMaxLength(254)
+				  .IsRequired();
+
+			entity.Property(s => s.Province)
+				  .HasMaxLength(100);
+
+			// Aynı e-posta iki kez abone olamaz
+			entity.HasIndex(s => s.Email)
+				  .IsUnique();
+
+			// Linkteki kodla hızlı arama
+			entity.HasIndex(s => s.ConfirmToken);
+			entity.HasIndex(s => s.UnsubscribeToken);
 		});
 	}
 }

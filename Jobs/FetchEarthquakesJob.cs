@@ -1,25 +1,37 @@
-﻿using EarthquakeTracker.Services;
+﻿using EarthquakeTracker.Helpers;
+using EarthquakeTracker.Hubs;
+using EarthquakeTracker.Models;
+using EarthquakeTracker.Options;
+using EarthquakeTracker.Services;
 using Hangfire;
 using Hangfire.Server;
+using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.Options;
 
 namespace EarthquakeTracker.Jobs;
 
-// USGS'den depremleri çekip yenileri kaydeden arka plan job'ı.“Ne zaman” değil “ne yapılacak” sorusunun cevabı. Hangfire: “Ne zaman ve hangi thread’de” sorusunu çözer
+// AFAD'dan depremleri çekip yenileri kaydeden arka plan job'ı. "Ne zaman" değil "ne yapılacak" sorusunun cevabı. Hangfire: "Ne zaman ve hangi thread'de" sorusunu çözer
 // Kim çağırırsa çağırsın (buton, zamanlayıcı) aynı iş yapılır.
-// Bitince arkasından CheckAlertsJob çalışır.
+// Yeni deprem varsa açık tarayıcılara SignalR ile haber verir, bitince arkasından CheckAlertsJob çalışır.
 public class FetchEarthquakesJob
 {
 	private readonly EarthquakeService _earthquakeService;
 	private readonly IBackgroundJobClient _backgroundJobClient;
+	private readonly IHubContext<EarthquakeHub> _hubContext;
+	private readonly AlertOptions _alertOptions;
 	private readonly ILogger<FetchEarthquakesJob> _logger;
 
 	public FetchEarthquakesJob(
 		EarthquakeService earthquakeService,
 		IBackgroundJobClient backgroundJobClient,
+		IHubContext<EarthquakeHub> hubContext,
+		IOptions<AlertOptions> alertOptions,
 		ILogger<FetchEarthquakesJob> logger)
 	{
 		_earthquakeService = earthquakeService;
 		_backgroundJobClient = backgroundJobClient;
+		_hubContext = hubContext;
+		_alertOptions = alertOptions.Value;
 		_logger = logger;
 	}
 
@@ -28,7 +40,9 @@ public class FetchEarthquakesJob
 	{
 		_logger.LogInformation("Deprem çekme job'ı başladı.");
 
-		var newCount = await _earthquakeService.SaveNewEarthquakesAsync(cancellationToken);
+		var newEarthquakes = await _earthquakeService.SaveNewEarthquakesAsync(cancellationToken);
+
+		await NotifyBrowsersAsync(newEarthquakes, cancellationToken);
 
 		// Bu job başarıyla bitince uyarı kontrolü çalışsın
 		if (context != null)
@@ -36,10 +50,46 @@ public class FetchEarthquakesJob
 			_backgroundJobClient.ContinueJobWith<CheckAlertsJob>(
 				context.BackgroundJob.Id,
 				job => job.RunAsync(CancellationToken.None));
+
+			_backgroundJobClient.ContinueJobWith<NotifySubscribersJob>(
+				context.BackgroundJob.Id,
+				job => job.RunAsync(CancellationToken.None));
 		}
 
-		_logger.LogInformation("Deprem çekme job'ı bitti. {NewCount} yeni deprem kaydedildi.", newCount);
+		_logger.LogInformation("Deprem çekme job'ı bitti. {NewCount} yeni deprem kaydedildi.", newEarthquakes.Count);
 
-		return newCount;
+		return newEarthquakes.Count;
+	}
+
+	// Yeni depremleri açık olan bütün tarayıcılara gönderir.
+	// Veri zaten kaydedildiği için gönderim hata verirse job'ı başarısız saymayız.
+	private async Task NotifyBrowsersAsync(List<Entities.Earthquake> newEarthquakes, CancellationToken cancellationToken)
+	{
+		if (newEarthquakes.Count == 0)
+		{
+			return;
+		}
+
+		var messages = newEarthquakes
+			.OrderBy(e => e.OccurredAtUtc)
+			.Select(e => new NewEarthquakeMessage(
+				e.Id,
+				e.OccurredAtUtc.ToTurkeyTime().ToString("dd.MM.yyyy HH:mm"),
+				e.Place,
+				e.Magnitude.ToString("0.0"),
+				MagnitudeHelper.BadgeClass(e.Magnitude),
+				e.DepthKm.ToString("0.0"),
+				e.Magnitude >= _alertOptions.MinMagnitude))
+			.ToList();
+
+		try
+		{
+			//Clients.All: Bağlı olan herkese gider. "NewEarthquakes" mesajın adı, tarayıcıdaki dinleyici aynı adı kullanacak.
+			await _hubContext.Clients.All.SendAsync("NewEarthquakes", messages, cancellationToken);
+		}
+		catch (Exception ex)
+		{
+			_logger.LogWarning(ex, "SignalR ile yeni depremler tarayıcılara gönderilemedi.");
+		}
 	}
 }

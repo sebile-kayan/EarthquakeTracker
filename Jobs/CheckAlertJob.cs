@@ -1,5 +1,5 @@
 ﻿using EarthquakeTracker.Services;
-
+using Hangfire;
 namespace EarthquakeTracker.Jobs;
 
 // Deprem çekme job'ı bitince çalışır.
@@ -15,6 +15,7 @@ public class CheckAlertsJob
 		_logger = logger;
 	}
 
+	[DisableConcurrentExecution(timeoutInSeconds: 120)]
 	public async Task<int> RunAsync(CancellationToken cancellationToken)
 	{
 		_logger.LogInformation("Uyarı kontrol job'ı başladı.");

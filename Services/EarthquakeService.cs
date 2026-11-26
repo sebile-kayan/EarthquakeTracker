@@ -9,31 +9,32 @@ namespace EarthquakeTracker.Services;
 public class EarthquakeService
 {
 	private readonly AppDbContext _db;
-	private readonly UsgsClient _usgsClient;
+	private readonly AfadClient _afadClient;
 	private readonly ILogger<EarthquakeService> _logger;
 
-	public EarthquakeService(AppDbContext db, UsgsClient usgsClient, ILogger<EarthquakeService> logger)
+	public EarthquakeService(AppDbContext db, AfadClient afadClient, ILogger<EarthquakeService> logger)
 	{
 		_db = db;
-		_usgsClient = usgsClient;
+		_afadClient = afadClient;
 		_logger = logger;
 	}
 
-	// USGS'den çeker, sadece yeni olanları kaydeder, kaç tane kaydettiğini döner
-	public async Task<int> SaveNewEarthquakesAsync(CancellationToken cancellationToken = default)
+	// AFAD'dan çeker, sadece yeni olanları kaydeder, kaydettiği yeni depremleri döner
+	public async Task<List<Earthquake>> SaveNewEarthquakesAsync(CancellationToken cancellationToken = default)
 	{
-		// 1. USGS'den çek
-		var features = await _usgsClient.FetchLatestAsync(cancellationToken);
+		// 1. AFAD'dan çekme işlemi.(AfadClient çekilen veriyi AfadEvent'e doldurur AfadClient.cs'te)
+		var afadEvents = await _afadClient.FetchLatestAsync(cancellationToken);
 
-		// 2. Büyüklüğü olmayanları at, kalanları Earthquake'e çevir
-		var incomingEarthquakes = features
-			.Where(f => f.Properties.Magnitude.HasValue)
-			.Select(UsgsMapper.ToEarthquake)
+		// 2.AfadMapper ile çekilen veriyi Earthquake'e çevir. Mapper okuyamadığı (bozuk) kayıt için null döner, OfType<> null'ları eler
+		var incomingEarthquakes = afadEvents
+			.Select(AfadMapper.ToEarthquake)
+			.OfType<Earthquake>()
 			.DistinctBy(e => e.ExternalId)   // aynı id iki kez gelirse biri kalsın
 			.ToList();
+
 		if (incomingEarthquakes.Count == 0)
 		{
-			return 0;
+			return new List<Earthquake>();
 		}
 
 		// 3. Gelenlerden hangileri zaten DB'de var?
@@ -57,10 +58,10 @@ public class EarthquakeService
 		await _db.SaveChangesAsync(cancellationToken);
 
 		_logger.LogInformation(
-			"USGS'den {IncomingCount} deprem geldi, {NewCount} tanesi yeni kaydedildi.",
-			incomingEarthquakes.Count, newEarthquakes.Count);
+		"AFAD'dan {IncomingCount} deprem geldi, {NewCount} tanesi yeni kaydedildi.",
+		incomingEarthquakes.Count, newEarthquakes.Count);
 
-		return newEarthquakes.Count;
+		return newEarthquakes;
 	}
 
 	//Sayfalandırmalı olarak depremleri getirir.

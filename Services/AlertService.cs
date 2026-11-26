@@ -52,8 +52,16 @@ public class AlertService
 			.ToList();
 
 		// 3. Kaydet
-		_db.Alerts.AddRange(newAlerts);
-		await _db.SaveChangesAsync(cancellationToken);
+		try
+		{
+			_db.Alerts.AddRange(newAlerts);
+			await _db.SaveChangesAsync(cancellationToken);
+		}
+		catch (DbUpdateException ex) when (ex.InnerException is Microsoft.Data.SqlClient.SqlException { Number: 2601 or 2627 })
+		{
+			_logger.LogWarning(ex, "Uyarılar başka bir işlem tarafından zaten oluşturulmuş, atlandı.");
+			return new List<Alert>();
+		}
 
 		_logger.LogInformation("{AlertCount} yeni uyarı oluşturuldu.", newAlerts.Count);
 

@@ -20,7 +20,7 @@ public static class PagingExtensions
 		return new PagedResult<T>(items, page, pageSize, totalCount);
 	}
 
-	// Bellekteki listeler için (örn. USGS'den gelen veri)
+	// Bellekteki listeler için (örn. AFAD'dan gelen veri)
 	public static PagedResult<T> ToPagedResult<T>(this IEnumerable<T> source, int page, int pageSize = PagingDefaults.PageSize)
 	{
 		page = Math.Max(page, 1);

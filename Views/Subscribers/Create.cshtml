@@ -1,0 +1,50 @@
+﻿@model SubscribeViewModel
+@{
+    ViewData["Title"] = "Deprem Bildirimi";
+}
+
+<div class="row justify-content-center">
+    <div class="col-md-6">
+        <h2>Deprem bildirimi al</h2>
+        <p class="text-muted">
+            Seçtiğin il ve büyüklükte bir deprem olduğunda e-posta ile haber verelim. Üyelik gerekmez, istediğin an abonelikten çıkabilirsin.
+        </p>
+
+        <form asp-action="Create" method="post">
+            <div class="mb-3">
+                <label asp-for="Email" class="form-label">E-posta</label>
+                <input asp-for="Email" class="form-control" autocomplete="email" />
+                <span asp-validation-for="Email" class="text-danger"></span>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="Province" class="form-label">İl</label>
+                <select asp-for="Province" class="form-select">
+                    <option value="">Tüm Türkiye</option>
+                    @foreach (var province in TurkishProvinces.All)
+                    {
+                        <option value="@province">@province</option>
+                    }
+                </select>
+                <span asp-validation-for="Province" class="text-danger"></span>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="MinMagnitude" class="form-label">En az büyüklük</label>
+                <select asp-for="MinMagnitude" class="form-select">
+                    <option value="2">2 ve üzeri</option>
+                    <option value="3">3 ve üzeri</option>
+                    <option value="4">4 ve üzeri</option>
+                    <option value="5">5 ve üzeri</option>
+                </select>
+                <span asp-validation-for="MinMagnitude" class="text-danger"></span>
+            </div>
+
+            <button type="submit" class="btn btn-primary">Abone Ol</button>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

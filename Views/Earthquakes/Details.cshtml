@@ -8,7 +8,7 @@
     var longitude = Model.Longitude.ToString(CultureInfo.InvariantCulture);
 
     var mapUrl = $"https://www.google.com/maps?q={latitude},{longitude}";
-    var usgsUrl = $"https://earthquake.usgs.gov/earthquakes/eventpage/{Model.ExternalId}";
+    var afadUrl = "https://deprem.afad.gov.tr/last-earthquakes.html";
 }
 
 <div class="d-flex justify-content-between align-items-center mb-3">
@@ -44,13 +44,13 @@
                 <td class="text-muted">@Model.CreatedAtUtc.ToTurkeyTime().ToString("dd.MM.yyyy HH:mm:ss")</td>
             </tr>
             <tr>
-                <th>USGS kimliği</th>
+                <th>AFAD kimliği</th>
                 <td><code>@Model.ExternalId</code></td>
             </tr>
         </table>
 
         <a href="@mapUrl" target="_blank" class="btn btn-primary">Haritada Aç</a>
-        <a href="@usgsUrl" target="_blank" class="btn btn-outline-primary">USGS'de Gör</a>
+        <a href="@afadUrl" target="_blank" class="btn btn-outline-primary">AFAD'da Gör</a>
     </div>
 
     <div class="col-md-6">

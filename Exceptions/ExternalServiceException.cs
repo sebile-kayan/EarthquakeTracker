@@ -1,6 +1,6 @@
 ﻿namespace EarthquakeTracker.Exceptions;
 
-// Dış bir servise (USGS) ulaşılamadığında veya cevabı okunamadığında fırlatılır.
+// Dış bir servise (AFAD) ulaşılamadığında veya cevabı okunamadığında fırlatılır.
 // Message kullanıcıya gösterilebilecek kadar anlaşılır olmalı.
 public class ExternalServiceException : Exception
 {

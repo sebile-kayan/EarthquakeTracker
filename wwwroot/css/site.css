@@ -71,3 +71,18 @@ body {
     letter-spacing: 0.04em;
     color: var(--bs-secondary-color);
 }
+
+/* SignalR ile gelen yeni satır kısa süre vurgulanır */
+@keyframes row-flash {
+    from {
+        background-color: #fff3cd;
+    }
+
+    to {
+        background-color: transparent;
+    }
+}
+
+.row-new {
+    animation: row-flash 3s ease-out;
+}

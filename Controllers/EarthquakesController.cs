@@ -11,21 +11,21 @@ namespace EarthquakeTracker.Controllers;
 
 public class EarthquakesController : Controller
 {
-	private readonly UsgsClient _usgsClient;
+	private readonly AfadClient _afadClient;
 	private readonly EarthquakeService _earthquakeService;
 	private readonly IBackgroundJobClient _backgroundJobClient;
 
 	public EarthquakesController(
-		UsgsClient usgsClient,
+		AfadClient afadClient,
 		EarthquakeService earthquakeService,
 		IBackgroundJobClient backgroundJobClient)
 	{
-		_usgsClient = usgsClient;
+		_afadClient = afadClient;
 		_earthquakeService = earthquakeService;
 		_backgroundJobClient = backgroundJobClient;
 	}
 
-	// GET /Earthquakes?minMagnitude=4&place=Feke&page=2    DB'deki önceden kaydedilmiş kayıtları getirir USGS'ye gitmez
+	// GET /Earthquakes?minMagnitude=4&place=Feke&page=2    DB'deki önceden kaydedilmiş kayıtları getirir AFAD'a gitmez
 	public async Task<IActionResult> Index(double? minMagnitude, string? place, int page = 1, CancellationToken cancellationToken = default)
 	{
 		var model = await _earthquakeService.GetEarthquakesAsync(minMagnitude, place, page, cancellationToken);
@@ -45,17 +45,17 @@ public class EarthquakesController : Controller
 		return View(earthquake);
 	}
 
-	// GET /Earthquakes/Live
-	// Direkt usgs'deki verileri gösterir. Usgsclient servisiyle deprem verilerini çekiyoruz daha sonra çekilen verileri usgsmapper ile bizim kullanabileceğimiz hale getiriyoruz.
 	// GET /Earthquakes/Live?page=2
+	// DB'ye bakmadan direkt AFAD'daki son verileri gösterir. AfadClient çeker, AfadMapper bizim modele çevirir.
 	public async Task<IActionResult> Live(int page = 1, CancellationToken cancellationToken = default)
 	{
 		try
 		{
-			var features = await _usgsClient.FetchLatestAsync(cancellationToken);
+			var afadEvents = await _afadClient.FetchLatestAsync(cancellationToken);
 
-			var result = features
-				.Select(UsgsMapper.ToEarthquake)
+			var result = afadEvents
+				.Select(AfadMapper.ToEarthquake)
+				.OfType<Earthquake>()
 				.ToPagedResult(page);
 
 			return View(result);
@@ -67,8 +67,8 @@ public class EarthquakesController : Controller
 		}
 	}
 
-	// POST/Earthquakes/Sync    Yeni deprem ise depremi usgsden çeker ve USGS’den alıp DB’ye yazabilmemizi sağlar
-	// Deprem çekme işini Hangfire kuyruğuna atar ve hemen döner. Şimdi güncelle butonu ile tetikleniyor.
+	// POST/Earthquakes/Sync    Yeni deprem ise depremi afaddan çeker ve AFAD’dan alıp DB’ye yazabilmemizi sağlar
+	// Deprem çekme işini Hangfire kuyruğuna atar ve hemen döner. Şimdi güncelle butonu ile tetikleniyor. Job otomatik bu işlemi yapıyor bu da manuel hali
 	[HttpPost]
 	[ValidateAntiForgeryToken]
 	public IActionResult Sync()

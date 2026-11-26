@@ -7,7 +7,8 @@
     <div>
         <h2 class="mb-0">Depremler</h2>
         <small class="text-muted">
-            Otomatik yenileniyor · Son yenileme: @DateTime.UtcNow.ToTurkeyTime().ToString("HH:mm:ss")
+            <span id="live-status" class="badge bg-secondary">Bağlanıyor...</span>
+            Sayfa yüklendi: @DateTime.UtcNow.ToTurkeyTime().ToString("HH:mm:ss")
         </small>
     </div>
     <form asp-action="Sync" method="post">
@@ -21,7 +22,7 @@
         <div class="card summary-card h-100">
             <div class="card-body">
                 <div class="summary-label">Son 24 saat</div>
-                <div class="summary-value">@Model.Summary.Last24HoursCount</div>
+                <div class="summary-value" id="count-24h">@Model.Summary.Last24HoursCount</div>
                 <small class="text-muted">deprem</small>
             </div>
         </div>
@@ -31,16 +32,8 @@
         <div class="card summary-card h-100">
             <div class="card-body">
                 <div class="summary-label">En büyük (24 saat)</div>
-                @if (Model.Summary.Last24HoursMaxMagnitude is double max)
-                {
-                    <div class="summary-value">@max.ToString("0.0")</div>
-                    <small class="text-muted">@Model.Summary.Last24HoursMaxPlace</small>
-                }
-                else
-                {
-                    <div class="summary-value">-</div>
-                    <small class="text-muted">kayıt yok</small>
-                }
+                <div class="summary-value" id="max-magnitude">@(Model.Summary.Last24HoursMaxMagnitude?.ToString("0.0") ?? "-")</div>
+                <small class="text-muted" id="max-place">@(Model.Summary.Last24HoursMaxPlace ?? "kayıt yok")</small>
             </div>
         </div>
     </div>
@@ -49,7 +42,7 @@
         <div class="card summary-card h-100">
             <div class="card-body">
                 <div class="summary-label">Okunmamış uyarı</div>
-                <div class="summary-value @(Model.Summary.UnreadAlertCount > 0 ? "text-danger" : "")">
+                <div class="summary-value @(Model.Summary.UnreadAlertCount > 0 ? "text-danger" : "")" id="count-unread">
                     @Model.Summary.UnreadAlertCount
                 </div>
                 <a asp-controller="Alerts" asp-action="Index" asp-route-onlyUnread="true" class="small">Uyarılara git</a>
@@ -61,7 +54,7 @@
         <div class="card summary-card h-100">
             <div class="card-body">
                 <div class="summary-label">Toplam kayıt</div>
-                <div class="summary-value">@Model.Summary.TotalCount</div>
+                <div class="summary-value" id="count-total">@Model.Summary.TotalCount</div>     
                 <small class="text-muted">veritabanında</small>
             </div>
         </div>
@@ -96,7 +89,7 @@
             <th></th>
         </tr>
     </thead>
-    <tbody>
+    <tbody id="earthquake-body" data-page="@Model.Result.Page" data-page-size="@Model.Result.PageSize">
         @foreach (var earthquake in Model.Result.Items)
         {
             <tr class="@(earthquake.Magnitude >= AlertSettings.Value.MinMagnitude ? "table-danger" : "")">
@@ -117,14 +110,117 @@
 <partial name="_Pagination" model="Model.Result" />
 
 @section Scripts {
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js"></script>
     <script>
-        // Her 60 saniyede sayfayı yenile; sekme arka plandaysa yenileme
-        const refreshSeconds = 60;
+        const body = document.getElementById("earthquake-body");
+        const statusEl = document.getElementById("live-status");
+        const page = Number(body.dataset.page);
+        const pageSize = Number(body.dataset.pageSize);
+        const detailsUrl = "@Url.Action("Details", "Earthquakes")";
 
-        setInterval(() => {
-            if (document.visibilityState === "visible") {
-                location.reload();
+        // "5,1" (virgüllü) ve "5.1" yazımlarını sayıya çevirir
+        const toNumber = text => Number(String(text).replace(",", "."));
+
+        function setStatus(text, cssClass) {
+            statusEl.className = "badge " + cssClass;
+            statusEl.textContent = text;
+        }
+
+        function addToCounter(id, amount) {
+            const el = document.getElementById(id);
+            el.textContent = Number(el.textContent) + amount;
+        }
+
+        // Kartlardaki sayıları günceller
+        function updateCards(m) {
+            addToCounter("count-24h", 1);
+            addToCounter("count-total", 1);
+
+            if (m.isAlert) {
+                addToCounter("count-unread", 1);
             }
-        }, refreshSeconds * 1000);
+
+            const maxEl = document.getElementById("max-magnitude");
+            const currentMax = toNumber(maxEl.textContent);
+
+            if (Number.isNaN(currentMax) || toNumber(m.magnitude) > currentMax) {
+                maxEl.textContent = m.magnitude;
+                document.getElementById("max-place").textContent = m.place;
+            }
+        }
+
+        // Sayfadaki filtreye uyuyor mu? Uymayan deprem tabloya eklenmez
+        function matchesFilter(m) {
+            const minValue = document.querySelector("[name=minMagnitude]").value;
+            const placeValue = document.querySelector("[name=place]").value.trim().toLowerCase();
+
+            if (minValue !== "" && toNumber(m.magnitude) < toNumber(minValue)) return false;
+            if (placeValue !== "" && !m.place.toLowerCase().includes(placeValue)) return false;
+
+            return true;
+        }
+
+        function createRow(m) {
+            const tr = document.createElement("tr");
+            tr.className = "row-new" + (m.isAlert ? " table-danger" : "");
+
+            const timeTd = document.createElement("td");
+            timeTd.textContent = m.time;
+
+            const placeTd = document.createElement("td");
+            placeTd.textContent = m.place;
+
+            const magTd = document.createElement("td");
+            magTd.className = "text-end";
+            const badge = document.createElement("span");
+            badge.className = m.badgeClass;
+            badge.textContent = m.magnitude;
+            magTd.appendChild(badge);
+
+            const depthTd = document.createElement("td");
+            depthTd.className = "text-end";
+            depthTd.textContent = m.depth;
+
+            const actionTd = document.createElement("td");
+            actionTd.className = "text-end";
+            const link = document.createElement("a");
+            link.href = detailsUrl + "/" + m.id;
+            link.className = "btn btn-sm btn-outline-primary";
+            link.textContent = "Detay";
+            actionTd.appendChild(link);
+
+            tr.append(timeTd, placeTd, magTd, depthTd, actionTd);
+            return tr;
+        }
+
+        const connection = new signalR.HubConnectionBuilder()
+            .withUrl("/hubs/earthquakes")
+            .withAutomaticReconnect()
+            .build();
+
+        // Sunucudaki SendAsync("NewEarthquakes", ...) ile aynı ad olmalı
+        connection.on("NewEarthquakes", messages => {
+            messages.forEach(m => {
+                updateCards(m);
+
+                // Sadece 1. sayfada ve filtreye uyuyorsa tabloya ekle
+                if (page === 1 && matchesFilter(m)) {
+                    body.prepend(createRow(m));
+                }
+            });
+
+            // Sayfa boyutunu aşan satırları alttan at
+            while (body.rows.length > pageSize) {
+                body.deleteRow(-1);
+            }
+        });
+
+        connection.onreconnecting(() => setStatus("Yeniden bağlanıyor...", "bg-warning text-dark"));
+        connection.onreconnected(() => location.reload()); // Bağlantı kopukken kaçan depremler için
+        connection.onclose(() => setStatus("Bağlantı yok", "bg-secondary"));
+
+        connection.start()
+            .then(() => setStatus("Canlı", "bg-success"))
+            .catch(() => setStatus("Bağlantı yok", "bg-secondary"));
     </script>
 }
