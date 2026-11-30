@@ -8,4 +8,5 @@ public record NewEarthquakeMessage(
 	string Magnitude,
 	string BadgeClass,
 	string Depth,
-	bool IsAlert);
+	bool IsAlert,
+	string ExternalId); // AFAD kimliği: aynı deprem listede iki kez görünmesin diye

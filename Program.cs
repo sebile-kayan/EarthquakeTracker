@@ -68,6 +68,7 @@ builder.Services.AddScoped<SendConfirmationEmailJob>();
 builder.Services.AddScoped<NotifySubscribersJob>();
 builder.Services.AddScoped<SendEarthquakeEmailJob>();
 builder.Services.AddScoped<CleanupUnconfirmedSubscribersJob>();
+builder.Services.AddScoped<LiveSummaryNotifier>();
 
 
 // ---------- Hız sınırı ----------

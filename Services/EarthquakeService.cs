@@ -146,7 +146,7 @@ public class EarthquakeService
 		return query;
 	}
 	// Özet kartları için: son 24 saat sayısı, en büyük deprem, okunmamış uyarı, toplam kayıt
-	private async Task<EarthquakeSummary> GetSummaryAsync(CancellationToken cancellationToken)
+	public async Task<EarthquakeSummary> GetSummaryAsync(CancellationToken cancellationToken)
 	{
 		var since = DateTime.UtcNow.AddHours(-24);
 

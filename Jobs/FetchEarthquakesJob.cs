@@ -19,6 +19,7 @@ public class FetchEarthquakesJob
 	private readonly IBackgroundJobClient _backgroundJobClient;
 	private readonly IHubContext<EarthquakeHub> _hubContext;
 	private readonly AlertOptions _alertOptions;
+	private readonly LiveSummaryNotifier _summaryNotifier;
 	private readonly ILogger<FetchEarthquakesJob> _logger;
 
 	public FetchEarthquakesJob(
@@ -26,12 +27,14 @@ public class FetchEarthquakesJob
 		IBackgroundJobClient backgroundJobClient,
 		IHubContext<EarthquakeHub> hubContext,
 		IOptions<AlertOptions> alertOptions,
+		LiveSummaryNotifier summaryNotifier,
 		ILogger<FetchEarthquakesJob> logger)
 	{
 		_earthquakeService = earthquakeService;
 		_backgroundJobClient = backgroundJobClient;
 		_hubContext = hubContext;
 		_alertOptions = alertOptions.Value;
+		_summaryNotifier = summaryNotifier;
 		_logger = logger;
 	}
 
@@ -43,6 +46,9 @@ public class FetchEarthquakesJob
 		var newEarthquakes = await _earthquakeService.SaveNewEarthquakesAsync(cancellationToken);
 
 		await NotifyBrowsersAsync(newEarthquakes, cancellationToken);
+
+		// Yeni deprem olmasa da gönderilir: silinen ya da 24 saati dolan kayıtlar sayaçlara yansısın
+		await _summaryNotifier.SendAsync(cancellationToken);
 
 		// Bu job başarıyla bitince uyarı kontrolü çalışsın
 		if (context != null)
@@ -79,7 +85,8 @@ public class FetchEarthquakesJob
 				e.Magnitude.ToString("0.0"),
 				MagnitudeHelper.BadgeClass(e.Magnitude),
 				e.DepthKm.ToString("0.0"),
-				e.Magnitude >= _alertOptions.MinMagnitude))
+				e.Magnitude >= _alertOptions.MinMagnitude,
+				e.ExternalId))
 			.ToList();
 
 		try

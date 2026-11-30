@@ -258,7 +258,9 @@
             @foreach (var earthquake in Model.Result.Items)
             {
                 <a class="quake-item @(earthquake.Magnitude >= AlertSettings.Value.MinMagnitude ? "quake-alert" : "")"
-                   asp-action="Details" asp-route-id="@earthquake.Id">
+                   asp-action="Details" asp-route-id="@earthquake.Id"
+                   data-external-id="@earthquake.ExternalId"
+                   data-time="@DateText(earthquake.OccurredAtUtc.ToTurkeyTime())">
                     <span class="@MagnitudeHelper.BadgeClass(earthquake.Magnitude)">@earthquake.Magnitude.ToString("0.0")</span>
                     <span class="quake-main">
                         <span class="quake-place">@earthquake.Place</span>
@@ -349,27 +351,16 @@
             statusEl.textContent = text;
         }
 
-        function addToCounter(id, amount) {
-            const el = document.getElementById(id);
-            el.textContent = Number(el.textContent) + amount;
-        }
+        // Sunucudan gelen güncel değerleri kartlara olduğu gibi yazar (toplama yapmaz)
+        function showSummary(s) {
+            document.getElementById("count-24h").textContent = s.last24HoursCount;
+            document.getElementById("max-magnitude").textContent = s.maxMagnitude;
+            document.getElementById("max-place").textContent = s.maxPlace;
+            document.getElementById("count-total").textContent = s.totalCount;
 
-        // Kartlardaki sayıları günceller
-        function updateCards(m) {
-            addToCounter("count-24h", 1);
-            addToCounter("count-total", 1);
-
-            if (m.isAlert) {
-                addToCounter("count-unread", 1);
-            }
-
-            const maxEl = document.getElementById("max-magnitude");
-            const currentMax = toNumber(maxEl.textContent);
-
-            if (Number.isNaN(currentMax) || toNumber(m.magnitude) > currentMax) {
-                maxEl.textContent = m.magnitude;
-                document.getElementById("max-place").textContent = m.place;
-            }
+            const unread = document.getElementById("count-unread");
+            unread.textContent = s.unreadAlertCount;
+            unread.classList.toggle("text-danger", s.unreadAlertCount > 0);
         }
 
         // Sayfadaki filtreye uyuyor mu? Uymayan deprem listeye eklenmez
@@ -397,6 +388,8 @@
             const link = document.createElement("a");
             link.className = "quake-item row-new" + (m.isAlert ? " quake-alert" : "");
             link.href = detailsUrl + "/" + m.id;
+            link.dataset.externalId = m.externalId;
+            link.dataset.time = toSortableTime(m.time);
 
             const main = createSpan("quake-main", "");
             main.append(
@@ -407,6 +400,16 @@
             return link;
         }
 
+        // Aynı deprem listede varsa kaldırır, yenisini zaman sırasındaki yerine koyar
+        function insertItem(item) {
+            body.querySelector(`[data-external-id="${CSS.escape(item.dataset.externalId)}"]`)?.remove();
+
+            const older = [...body.querySelectorAll(".quake-item")]
+                .find(el => el.dataset.time < item.dataset.time);
+
+            body.insertBefore(item, older ?? null);
+        }
+
         const connection = new signalR.HubConnectionBuilder()
             .withUrl("/hubs/earthquakes")
             .withAutomaticReconnect()
@@ -414,14 +417,12 @@
 
         // Sunucudaki SendAsync("NewEarthquakes", ...) ile aynı ad olmalı
         connection.on("NewEarthquakes", messages => {
-            messages.forEach(m => {
-                updateCards(m);
+            // Sadece 1. sayfada ve filtreye uyanlar listeye eklenir
+            if (page !== 1) return;
 
-                // Sadece 1. sayfada ve filtreye uyuyorsa listeye ekle
-                if (page === 1 && matchesFilter(m)) {
-                    document.getElementById("empty-row")?.remove();
-                    body.prepend(createItem(m));
-                }
+            messages.filter(matchesFilter).forEach(m => {
+                document.getElementById("empty-row")?.remove();
+                insertItem(createItem(m));
             });
 
             // Sayfa boyutunu aşanları alttan at
@@ -429,6 +430,9 @@
                 body.lastElementChild.remove();
             }
         });
+
+        // Özet kartları: her job çalışmasında veritabanındaki güncel değerler gelir
+        connection.on("SummaryUpdated", showSummary);
 
         connection.onreconnecting(() => setStatus("Yeniden bağlanıyor...", "bg-warning text-dark"));
         connection.onreconnected(() => location.reload()); // Bağlantı kopukken kaçan depremler için
