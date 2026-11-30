@@ -4,14 +4,16 @@
 }
 
 <div class="row justify-content-center">
-    <div class="col-md-6">
-        <h2>Abonelikten çık</h2>
-        <p class="text-muted">Bu adrese artık deprem bildirimi göndermeyelim mi?</p>
+    <div class="col-md-8 col-lg-6">
+        <div class="card panel p-3 p-sm-4">
+            <h2>Abonelikten çık</h2>
+            <p class="text-muted">Bu adrese artık deprem bildirimi göndermeyelim mi?</p>
 
-        <form asp-action="Unsubscribe" method="post">
-            <input type="hidden" name="token" value="@Model" />
-            <button type="submit" class="btn btn-danger">Evet, abonelikten çık</button>
-            <a asp-controller="Earthquakes" asp-action="Index" class="btn btn-outline-secondary">Vazgeç</a>
-        </form>
+            <form asp-action="Unsubscribe" method="post" class="d-flex flex-wrap gap-2">
+                <input type="hidden" name="token" value="@Model" />
+                <button type="submit" class="btn btn-danger-soft">Evet, abonelikten çık</button>
+                <a asp-controller="Earthquakes" asp-action="Index" class="btn btn-mint-outline">Vazgeç</a>
+            </form>
+        </div>
     </div>
 </div>

@@ -2,6 +2,7 @@
 using EarthquakeTracker.Exceptions;
 using EarthquakeTracker.Helpers;
 using EarthquakeTracker.Jobs;
+using EarthquakeTracker.Models;
 using EarthquakeTracker.Models.Common;
 using EarthquakeTracker.Services;
 using Hangfire;
@@ -24,11 +25,10 @@ public class EarthquakesController : Controller
 		_earthquakeService = earthquakeService;
 		_backgroundJobClient = backgroundJobClient;
 	}
-
-	// GET /Earthquakes?minMagnitude=4&place=Feke&page=2    DB'deki önceden kaydedilmiş kayıtları getirir AFAD'a gitmez
-	public async Task<IActionResult> Index(double? minMagnitude, string? place, int page = 1, CancellationToken cancellationToken = default)
+	// GET /Earthquakes?MinMagnitude=2.7&MaxDepth=10&page=2    DB'deki kayıtları filtreleyerek getirir, AFAD'a gitmez
+	public async Task<IActionResult> Index([FromQuery] EarthquakeFilter filter, int page = 1, CancellationToken cancellationToken = default)
 	{
-		var model = await _earthquakeService.GetEarthquakesAsync(minMagnitude, place, page, cancellationToken);
+		var model = await _earthquakeService.GetEarthquakesAsync(filter, page, cancellationToken);
 		return View(model);
 	}
 

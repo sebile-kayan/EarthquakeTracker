@@ -11,64 +11,66 @@
     var afadUrl = "https://deprem.afad.gov.tr/last-earthquakes.html";
 }
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h2 class="mb-0">@Model.Place</h2>
-    <a asp-action="Index" class="btn btn-outline-secondary">← Listeye Dön</a>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div class="d-flex align-items-center gap-3 min-w-0">
+        <span class="@MagnitudeHelper.BadgeClass(Model.Magnitude)">@Model.Magnitude.ToString("0.0")</span>
+        <h2 class="quake-place mb-0">@Model.Place</h2>
+    </div>
+    <a asp-action="Index" class="btn btn-mint-outline">← Listeye dön</a>
 </div>
 
-<div class="row">
-    <div class="col-md-6">
-        <table class="table">
-            <tr>
-                <th>Büyüklük</th>
-                <td>
-                    <span class="fs-6 @MagnitudeHelper.BadgeClass(Model.Magnitude)">
-                        @Model.Magnitude.ToString("0.0")
-                    </span>
-                </td>
-            </tr>
-            <tr>
-                <th>Derinlik</th>
-                <td>@Model.DepthKm.ToString("0.0") km</td>
-            </tr>
-            <tr>
-                <th>Olduğu zaman (TR)</th>
-                <td>@Model.OccurredAtUtc.ToTurkeyTime().ToString("dd.MM.yyyy HH:mm:ss")</td>
-            </tr>
-            <tr>
-                <th>Enlem / Boylam</th>
-                <td>@latitude, @longitude</td>
-            </tr>
-            <tr>
-                <th>Sisteme kaydedildiği zaman (TR)</th>
-                <td class="text-muted">@Model.CreatedAtUtc.ToTurkeyTime().ToString("dd.MM.yyyy HH:mm:ss")</td>
-            </tr>
-            <tr>
-                <th>AFAD kimliği</th>
-                <td><code>@Model.ExternalId</code></td>
-            </tr>
-        </table>
+<div class="row g-3">
+    <div class="col-lg-7">
+        <div class="card panel">
+            <div class="card-body">
+                <dl class="detail-list mb-3">
+                    <dt>Büyüklük</dt>
+                    <dd>@Model.Magnitude.ToString("0.0")</dd>
 
-        <a href="@mapUrl" target="_blank" class="btn btn-primary">Haritada Aç</a>
-        <a href="@afadUrl" target="_blank" class="btn btn-outline-primary">AFAD'da Gör</a>
+                    <dt>Derinlik</dt>
+                    <dd>@Model.DepthKm.ToString("0.0") km</dd>
+
+                    <dt>Olduğu zaman (TR)</dt>
+                    <dd>@Model.OccurredAtUtc.ToTurkeyTime().ToString("dd.MM.yyyy HH:mm:ss")</dd>
+
+                    <dt>Enlem / boylam</dt>
+                    <dd>@latitude, @longitude</dd>
+
+                    <dt>Sisteme kaydedildiği zaman (TR)</dt>
+                    <dd class="text-muted">@Model.CreatedAtUtc.ToTurkeyTime().ToString("dd.MM.yyyy HH:mm:ss")</dd>
+
+                    <dt>AFAD kimliği</dt>
+                    <dd><code>@Model.ExternalId</code></dd>
+                </dl>
+
+                <div class="d-flex flex-wrap gap-2">
+                    <a href="@mapUrl" target="_blank" rel="noopener" class="btn btn-mint">Haritada aç</a>
+                    <a href="@afadUrl" target="_blank" rel="noopener" class="btn btn-mint-outline">AFAD'da gör</a>
+                </div>
+            </div>
+        </div>
     </div>
 
-    <div class="col-md-6">
-        <h5>Uyarı</h5>
+    <div class="col-lg-5">
+        <div class="card panel">
+            <div class="card-body">
+                <h5>Uyarı</h5>
 
-        @if (Model.Alert != null)
-        {
-            <div class="alert @(Model.Alert.IsRead ? "alert-secondary" : "alert-danger")">
-                <strong>@Model.Alert.Message</strong><br />
-                <small>
-                    @Model.Alert.CreatedAtUtc.ToTurkeyTime().ToString("dd.MM.yyyy HH:mm")
-                    · @(Model.Alert.IsRead ? "Okundu" : "Okunmadı")
-                </small>
+                @if (Model.Alert != null)
+                {
+                    <div class="@(Model.Alert.IsRead ? "info-note" : "info-note info-note-danger")">
+                        <strong>@Model.Alert.Message</strong><br />
+                        <small>
+                            @Model.Alert.CreatedAtUtc.ToTurkeyTime().ToString("dd.MM.yyyy HH:mm")
+                            · @(Model.Alert.IsRead ? "Okundu" : "Okunmadı")
+                        </small>
+                    </div>
+                }
+                else
+                {
+                    <p class="text-muted mb-0">Bu deprem için uyarı oluşturulmamış.</p>
+                }
             </div>
-        }
-        else
-        {
-            <p class="text-muted">Bu deprem için uyarı oluşturulmamış.</p>
-        }
+        </div>
     </div>
 </div>

@@ -64,32 +64,86 @@ public class EarthquakeService
 		return newEarthquakes;
 	}
 
-	//Sayfalandırmalı olarak depremleri getirir.
-	public async Task<EarthquakeListViewModel> GetEarthquakesAsync(double? minMagnitude, string? place, int page, CancellationToken cancellationToken = default)
+	// Ekranda değerler tek ondalıkla gösteriliyor. Gerçek değer 7.04 ise ekranda 7.0 görünür;
+	// "en çok 7.0" filtresi onu da bulsun diye yarım basamak pay bırakıyoruz.
+	private const double DisplayTolerance = 0.05;
+
+	//Filtreli ve sayfalandırmalı olarak depremleri getirir.
+	public async Task<EarthquakeListViewModel> GetEarthquakesAsync(EarthquakeFilter filter, int page, CancellationToken cancellationToken = default)
 	{
-		var query = _db.Earthquakes.AsNoTracking();
-
-		if (minMagnitude.HasValue)
-		{
-			query = query.Where(e => e.Magnitude >= minMagnitude.Value);
-		}
-
-		if (!string.IsNullOrWhiteSpace(place))
-		{
-			query = query.Where(e => e.Place.Contains(place));
-		}
-
-		var result = await query
+		var result = await ApplyFilter(_db.Earthquakes.AsNoTracking(), filter)
 			.OrderByDescending(e => e.OccurredAtUtc)
 			.ToPagedResultAsync(page, cancellationToken: cancellationToken);
 
 		return new EarthquakeListViewModel
 		{
 			Result = result,
-			MinMagnitude = minMagnitude,
-			Place = place,
+			Filter = filter,
 			Summary = await GetSummaryAsync(cancellationToken)
 		};
+	}
+
+	// Sadece dolu olan filtreleri sorguya ekler, hepsi birlikte (VE) uygulanır
+	private static IQueryable<Earthquake> ApplyFilter(IQueryable<Earthquake> query, EarthquakeFilter filter)
+	{
+		if (filter.RangeSpan is { } span)
+		{
+			var since = DateTime.UtcNow - span;
+			query = query.Where(e => e.OccurredAtUtc >= since);
+		}
+
+		if (filter.IsCustomRange && filter.From.HasValue)
+		{
+			var fromUtc = filter.From.Value.ToUtcFromTurkeyTime();
+			query = query.Where(e => e.OccurredAtUtc >= fromUtc);
+		}
+
+		if (filter.IsCustomRange && filter.To.HasValue)
+		{
+			// Seçilen dakikanın tamamı dahil olsun
+			var toUtc = filter.To.Value.ToUtcFromTurkeyTime().AddMinutes(1);
+			query = query.Where(e => e.OccurredAtUtc < toUtc);
+		}
+
+		if (!string.IsNullOrWhiteSpace(filter.Province))
+		{
+			// AFAD yer adı "İlçe (İl)" biçiminde; Province boş olan eski kayıtlar parantezden bulunur
+			var province = filter.Province;
+			var inParentheses = $"({province})";
+			query = query.Where(e => e.Province == province || e.Place.Contains(inParentheses));
+		}
+
+		if (!string.IsNullOrWhiteSpace(filter.Place))
+		{
+			var place = filter.Place.Trim();
+			query = query.Where(e => e.Place.Contains(place));
+		}
+
+		if (filter.MinMagnitude.HasValue)
+		{
+			var min = filter.MinMagnitude.Value - DisplayTolerance;
+			query = query.Where(e => e.Magnitude >= min);
+		}
+
+		if (filter.MaxMagnitude.HasValue)
+		{
+			var max = filter.MaxMagnitude.Value + DisplayTolerance;
+			query = query.Where(e => e.Magnitude < max);
+		}
+
+		if (filter.MinDepth.HasValue)
+		{
+			var min = filter.MinDepth.Value - DisplayTolerance;
+			query = query.Where(e => e.DepthKm >= min);
+		}
+
+		if (filter.MaxDepth.HasValue)
+		{
+			var max = filter.MaxDepth.Value + DisplayTolerance;
+			query = query.Where(e => e.DepthKm < max);
+		}
+
+		return query;
 	}
 	// Özet kartları için: son 24 saat sayısı, en büyük deprem, okunmamış uyarı, toplam kayıt
 	private async Task<EarthquakeSummary> GetSummaryAsync(CancellationToken cancellationToken)

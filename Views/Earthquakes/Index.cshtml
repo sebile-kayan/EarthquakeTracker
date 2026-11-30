@@ -1,9 +1,97 @@
-﻿@model EarthquakeListViewModel
+﻿@using System.Globalization
+@model EarthquakeListViewModel
 @{
     ViewData["Title"] = "Depremler";
+
+    var filter = Model.Filter;
+    var range = filter.Range ?? "";
+    var invariant = CultureInfo.InvariantCulture;
+
+    // Tarih ve sayı kutuları noktalı, sabit biçim ister (Türkçe "2,7" yazılırsa kutu boş görünür)
+    string? DateText(DateTime? value) => value?.ToString("yyyy-MM-ddTHH:mm", invariant);
+    string? NumberText(double? value) => value?.ToString(invariant);
+
+    var ranges = new[]
+    {
+        (Value: "", Text: "Tümü"),
+        (Value: "24h", Text: "24 saat"),
+        (Value: "7d", Text: "7 gün"),
+        (Value: "30d", Text: "30 gün"),
+        (Value: "custom", Text: "Özel")
+    };
+
+    var depthChoices = new[]
+    {
+        (Text: "Sığ 0–10", Min: "0", Max: "10"),
+        (Text: "Orta 10–30", Min: "10", Max: "30"),
+        (Text: "Derin 30+", Min: "30", Max: "")
+    };
+
+    // Şu an uygulanan filtreler (adres parametresi olarak)
+    var current = new Dictionary<string, string?>
+    {
+        ["Range"] = filter.Range,
+        ["From"] = filter.IsCustomRange ? DateText(filter.From) : null,
+        ["To"] = filter.IsCustomRange ? DateText(filter.To) : null,
+        ["Province"] = filter.Province,
+        ["Place"] = filter.Place,
+        ["MinMagnitude"] = NumberText(filter.MinMagnitude),
+        ["MaxMagnitude"] = NumberText(filter.MaxMagnitude),
+        ["MinDepth"] = NumberText(filter.MinDepth),
+        ["MaxDepth"] = NumberText(filter.MaxDepth)
+    };
+
+    // Verilen filtreler çıkarılmış adres parametreleri
+    Dictionary<string, string> Without(params string[] keys) => current
+        .Where(v => !keys.Contains(v.Key) && !string.IsNullOrEmpty(v.Value))
+        .ToDictionary(v => v.Key, v => v.Value!);
+
+    string RangeText(string name, double? min, double? max, string unit)
+    {
+        if (min == max) { return $"{name}: {min:0.0}{unit}"; }
+        if (min == null) { return $"{name}: en çok {max:0.0}{unit}"; }
+        if (max == null) { return $"{name}: en az {min:0.0}{unit}"; }
+
+        return $"{name}: {min:0.0} – {max:0.0}{unit}";
+    }
+
+    // Uygulanan filtre etiketleri; tıklanınca o filtre kalkar
+    var chips = new List<(string Text, Dictionary<string, string> Route)>();
+
+    if (filter.RangeSpan != null)
+    {
+        chips.Add(($"Son {ranges.First(r => r.Value == range).Text}", Without("Range")));
+    }
+
+    if (filter.IsCustomRange && (filter.From != null || filter.To != null))
+    {
+        chips.Add(($"{filter.From:dd.MM.yyyy HH:mm} – {filter.To:dd.MM.yyyy HH:mm}", Without("Range", "From", "To")));
+    }
+
+    if (!string.IsNullOrWhiteSpace(filter.Province))
+    {
+        chips.Add((filter.Province, Without("Province")));
+    }
+
+    if (!string.IsNullOrWhiteSpace(filter.Place))
+    {
+        chips.Add(($"Yer: {filter.Place}", Without("Place")));
+    }
+
+    if (filter.MinMagnitude != null || filter.MaxMagnitude != null)
+    {
+        chips.Add((RangeText("Büyüklük", filter.MinMagnitude, filter.MaxMagnitude, ""),
+            Without("MinMagnitude", "MaxMagnitude")));
+    }
+
+    if (filter.MinDepth != null || filter.MaxDepth != null)
+    {
+        chips.Add((RangeText("Derinlik", filter.MinDepth, filter.MaxDepth, " km"),
+            Without("MinDepth", "MaxDepth")));
+    }
 }
 
-<div class="d-flex justify-content-between align-items-center mb-3">
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
     <div>
         <h2 class="mb-0">Depremler</h2>
         <small class="text-muted">
@@ -12,14 +100,14 @@
         </small>
     </div>
     <form asp-action="Sync" method="post">
-        <button type="submit" class="btn btn-primary">Şimdi Güncelle</button>
+        <button type="submit" class="btn btn-mint">Şimdi güncelle</button>
     </form>
 </div>
 
 <!-- Özet kartları -->
 <div class="row g-3 mb-4">
     <div class="col-6 col-lg-3">
-        <div class="card summary-card h-100">
+        <div class="card panel summary-card h-100">
             <div class="card-body">
                 <div class="summary-label">Son 24 saat</div>
                 <div class="summary-value" id="count-24h">@Model.Summary.Last24HoursCount</div>
@@ -29,7 +117,7 @@
     </div>
 
     <div class="col-6 col-lg-3">
-        <div class="card summary-card h-100">
+        <div class="card panel summary-card h-100">
             <div class="card-body">
                 <div class="summary-label">En büyük (24 saat)</div>
                 <div class="summary-value" id="max-magnitude">@(Model.Summary.Last24HoursMaxMagnitude?.ToString("0.0") ?? "-")</div>
@@ -39,7 +127,7 @@
     </div>
 
     <div class="col-6 col-lg-3">
-        <div class="card summary-card h-100">
+        <div class="card panel summary-card h-100">
             <div class="card-body">
                 <div class="summary-label">Okunmamış uyarı</div>
                 <div class="summary-value @(Model.Summary.UnreadAlertCount > 0 ? "text-danger" : "")" id="count-unread">
@@ -51,65 +139,188 @@
     </div>
 
     <div class="col-6 col-lg-3">
-        <div class="card summary-card h-100">
+        <div class="card panel summary-card h-100">
             <div class="card-body">
                 <div class="summary-label">Toplam kayıt</div>
-                <div class="summary-value" id="count-total">@Model.Summary.TotalCount</div>     
+                <div class="summary-value" id="count-total">@Model.Summary.TotalCount</div>
                 <small class="text-muted">veritabanında</small>
             </div>
         </div>
     </div>
 </div>
 
-<!-- Filtre formu -->
-<form asp-action="Index" method="get" class="row g-2 mb-3">
-    <div class="col-auto">
-        <input type="number" step="0.1" min="0" name="minMagnitude"
-               value="@Model.MinMagnitude" class="form-control" placeholder="En az büyüklük" />
-    </div>
-    <div class="col-auto">
-        <input type="text" name="place" value="@Model.Place"
-               class="form-control" placeholder="Yer (örn. Feke)" />
-    </div>
-    <div class="col-auto">
-        <button type="submit" class="btn btn-outline-secondary">Filtrele</button>
-        <a asp-action="Index" class="btn btn-link">Temizle</a>
-    </div>
-</form>
+<div class="row g-3">
+    <!-- Sol: filtre paneli -->
+    <aside class="col-lg-3">
+        <!-- Dar ekranda panel kapalı gelir, bu düğmeyle açılır -->
+        <button type="button" class="btn btn-mint w-100 d-lg-none mb-2" data-bs-toggle="collapse"
+                data-bs-target="#filter-collapse" aria-expanded="false" aria-controls="filter-collapse">
+            Filtreler
+            @if (chips.Count > 0)
+            {
+                <span class="filter-count">@chips.Count</span>
+            }
+        </button>
 
-<p class="text-muted">Toplam @Model.Result.TotalCount kayıt</p>
+        <div id="filter-collapse" class="collapse d-lg-block">
+        <form id="filter-form" asp-action="Index" method="get" class="card panel">
+            <div class="card-body">
+                <span class="filter-label">Zaman</span>
+                <div class="d-flex flex-wrap gap-2">
+                    @foreach (var item in ranges)
+                    {
+                        var id = "range-" + (item.Value == "" ? "all" : item.Value);
 
-<table class="table table-sm table-hover">
-    <thead>
-        <tr>
-            <th>Zaman (TR)</th>
-            <th>Yer</th>
-            <th class="text-end">Büyüklük</th>
-            <th class="text-end">Derinlik (km)</th>
-            <th></th>
-        </tr>
-    </thead>
-    <tbody id="earthquake-body" data-page="@Model.Result.Page" data-page-size="@Model.Result.PageSize">
-        @foreach (var earthquake in Model.Result.Items)
-        {
-            <tr class="@(earthquake.Magnitude >= AlertSettings.Value.MinMagnitude ? "table-danger" : "")">
-                <td>@earthquake.OccurredAtUtc.ToTurkeyTime().ToString("dd.MM.yyyy HH:mm")</td>
-                <td>@earthquake.Place</td>
-                <td class="text-end">
+                        <input type="radio" class="btn-check" name="Range" id="@id" value="@item.Value" checked="@(range == item.Value)" />
+                        <label class="chip" for="@id">@item.Text</label>
+                    }
+                </div>
+
+                <div id="custom-range" class="mt-2 @(filter.IsCustomRange ? "" : "d-none")">
+                    <label for="filter-from" class="small text-muted">Başlangıç</label>
+                    <input type="datetime-local" id="filter-from" name="From" value="@DateText(filter.From)"
+                           class="form-control mb-2" disabled="@(!filter.IsCustomRange)" />
+                    <label for="filter-to" class="small text-muted">Bitiş</label>
+                    <input type="datetime-local" id="filter-to" name="To" value="@DateText(filter.To)"
+                           class="form-control" disabled="@(!filter.IsCustomRange)" />
+                </div>
+
+                <label for="filter-province" class="filter-label mt-3">İl</label>
+                <select id="filter-province" name="Province" class="form-select">
+                    <option value="">Tüm Türkiye</option>
+                    @foreach (var province in TurkishProvinces.All)
+                    {
+                        <option value="@province" selected="@(filter.Province == province)">@province</option>
+                    }
+                </select>
+                <input type="text" name="Place" value="@filter.Place" class="form-control mt-2"
+                       placeholder="İlçe ya da yer ara" aria-label="İlçe ya da yer ara" />
+
+                <span class="filter-label mt-3">Büyüklük</span>
+                <div class="d-flex gap-2">
+                    <input type="number" step="0.1" min="0" name="MinMagnitude" value="@NumberText(filter.MinMagnitude)"
+                           class="form-control" placeholder="en az" aria-label="En az büyüklük" />
+                    <input type="number" step="0.1" min="0" name="MaxMagnitude" value="@NumberText(filter.MaxMagnitude)"
+                           class="form-control" placeholder="en çok" aria-label="En çok büyüklük" />
+                </div>
+
+                <span class="filter-label mt-3">Derinlik (km)</span>
+                <div class="d-flex flex-wrap gap-2 mb-2">
+                    @foreach (var item in depthChoices)
+                    {
+                        var active = (NumberText(filter.MinDepth) ?? "") == item.Min && (NumberText(filter.MaxDepth) ?? "") == item.Max;
+
+                        <button type="button" class="chip depth-chip @(active ? "active" : "")"
+                                data-min-depth="@item.Min" data-max-depth="@item.Max">@item.Text</button>
+                    }
+                </div>
+                <div class="d-flex gap-2">
+                    <input type="number" step="any" min="0" name="MinDepth" value="@NumberText(filter.MinDepth)"
+                           class="form-control" placeholder="en az" aria-label="En az derinlik" />
+                    <input type="number" step="any" min="0" name="MaxDepth" value="@NumberText(filter.MaxDepth)"
+                           class="form-control" placeholder="en çok" aria-label="En çok derinlik" />
+                </div>
+
+                <button type="submit" class="btn btn-mint w-100 mt-3">Uygula</button>
+                <a asp-action="Index" class="btn btn-link w-100">Temizle</a>
+            </div>
+        </form>
+        </div>
+    </aside>
+
+    <!-- Sağ: liste -->
+    <section class="col-lg-9">
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+            <span class="text-muted me-2"><strong>@Model.Result.TotalCount</strong> deprem bulundu</span>
+
+            @foreach (var chip in chips)
+            {
+                <a class="filter-chip" asp-action="Index" asp-all-route-data="chip.Route" title="Bu filtreyi kaldır">
+                    @chip.Text <span aria-hidden="true">×</span>
+                </a>
+            }
+        </div>
+
+        <div id="earthquake-body" class="d-grid gap-2 mb-3"
+             data-page="@Model.Result.Page" data-page-size="@Model.Result.PageSize"
+             data-from="@(filter.IsCustomRange ? DateText(filter.From) : null)"
+             data-to="@(filter.IsCustomRange ? DateText(filter.To) : null)"
+             data-province="@filter.Province" data-place="@filter.Place"
+             data-min-magnitude="@NumberText(filter.MinMagnitude)" data-max-magnitude="@NumberText(filter.MaxMagnitude)"
+             data-min-depth="@NumberText(filter.MinDepth)" data-max-depth="@NumberText(filter.MaxDepth)">
+            @if (Model.Result.Items.Count == 0)
+            {
+                <div id="empty-row" class="card panel text-center text-muted py-5">
+                    <div>Bu filtrelere uyan deprem bulunamadı. <a asp-action="Index">Filtreleri temizle</a></div>
+                </div>
+            }
+
+            @foreach (var earthquake in Model.Result.Items)
+            {
+                <a class="quake-item @(earthquake.Magnitude >= AlertSettings.Value.MinMagnitude ? "quake-alert" : "")"
+                   asp-action="Details" asp-route-id="@earthquake.Id">
                     <span class="@MagnitudeHelper.BadgeClass(earthquake.Magnitude)">@earthquake.Magnitude.ToString("0.0")</span>
-                </td>
-                <td class="text-end">@earthquake.DepthKm.ToString("0.0")</td>
-                <td class="text-end">
-                    <a asp-action="Details" asp-route-id="@earthquake.Id" class="btn btn-sm btn-outline-primary">Detay</a>
-                </td>
-            </tr>
-        }
-    </tbody>
-</table>
+                    <span class="quake-main">
+                        <span class="quake-place">@earthquake.Place</span>
+                        <span class="quake-meta">@earthquake.OccurredAtUtc.ToTurkeyTime().ToString("dd.MM.yyyy HH:mm") · derinlik @earthquake.DepthKm.ToString("0.0") km</span>
+                    </span>
+                    <span class="quake-arrow" aria-hidden="true">›</span>
+                </a>
+            }
+        </div>
 
-<partial name="_Pagination" model="Model.Result" />
+        <partial name="_Pagination" model="Model.Result" />
+    </section>
+</div>
 
 @section Scripts {
+    <script>
+        // Filtre paneli davranışları
+        const form = document.getElementById("filter-form");
+        const customRange = document.getElementById("custom-range");
+
+        const depthChips = form.querySelectorAll(".depth-chip");
+
+        // Geniş ekranda seçimler hemen uygulanır; dar ekranda panel kapanmasın diye "Uygula" beklenir
+        function applyIfWide() {
+            if (window.matchMedia("(min-width: 992px)").matches) form.requestSubmit();
+        }
+
+        // Derinlik kutularındaki değerlere uyan düğmeyi seçili gösterir
+        function syncDepthChips() {
+            depthChips.forEach(button => button.classList.toggle("active",
+                form.elements.MinDepth.value === button.dataset.minDepth &&
+                form.elements.MaxDepth.value === button.dataset.maxDepth));
+        }
+
+        // Zaman: hazır aralık seçilince uygula, "Özel" seçilince tarih kutularını aç
+        form.querySelectorAll('input[name="Range"]').forEach(radio => {
+            radio.addEventListener("change", () => {
+                const custom = radio.value === "custom";
+
+                customRange.classList.toggle("d-none", !custom);
+                customRange.querySelectorAll("input").forEach(input => input.disabled = !custom);
+
+                if (!custom) applyIfWide();
+            });
+        });
+
+        form.elements.Province.addEventListener("change", applyIfWide);
+        form.elements.MinDepth.addEventListener("input", syncDepthChips);
+        form.elements.MaxDepth.addEventListener("input", syncDepthChips);
+
+        // Derinlik düğmeleri kutuları doldurur; seçili olana tekrar basılırsa temizler
+        depthChips.forEach(button => {
+            button.addEventListener("click", () => {
+                const wasActive = button.classList.contains("active");
+
+                form.elements.MinDepth.value = wasActive ? "" : button.dataset.minDepth;
+                form.elements.MaxDepth.value = wasActive ? "" : button.dataset.maxDepth;
+                syncDepthChips();
+                applyIfWide();
+            });
+        });
+    </script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js"></script>
     <script>
         const body = document.getElementById("earthquake-body");
@@ -117,9 +328,21 @@
         const page = Number(body.dataset.page);
         const pageSize = Number(body.dataset.pageSize);
         const detailsUrl = "@Url.Action("Details", "Earthquakes")";
+        const filter = body.dataset; // sayfaya uygulanmış filtreler
 
         // "5,1" (virgüllü) ve "5.1" yazımlarını sayıya çevirir
         const toNumber = text => Number(String(text).replace(",", "."));
+        const lower = text => text.trim().toLocaleLowerCase("tr");
+
+        // "30.11.2026 14:05" → "2026-11-30T14:05" (metin olarak karşılaştırılabilir)
+        function toSortableTime(text) {
+            const [date, time] = text.split(" ");
+            const [day, month, year] = date.split(".");
+            return `${year}-${month}-${day}T${time}`;
+        }
+
+        const inRange = (value, min, max) =>
+            (!min || value >= Number(min)) && (!max || value <= Number(max));
 
         function setStatus(text, cssClass) {
             statusEl.className = "badge " + cssClass;
@@ -149,48 +372,39 @@
             }
         }
 
-        // Sayfadaki filtreye uyuyor mu? Uymayan deprem tabloya eklenmez
+        // Sayfadaki filtreye uyuyor mu? Uymayan deprem listeye eklenmez
         function matchesFilter(m) {
-            const minValue = document.querySelector("[name=minMagnitude]").value;
-            const placeValue = document.querySelector("[name=place]").value.trim().toLowerCase();
+            const time = toSortableTime(m.time);
+            const place = lower(m.place);
 
-            if (minValue !== "" && toNumber(m.magnitude) < toNumber(minValue)) return false;
-            if (placeValue !== "" && !m.place.toLowerCase().includes(placeValue)) return false;
+            if (filter.from && time < filter.from) return false;
+            if (filter.to && time > filter.to) return false;
+            if (filter.province && !place.includes(`(${lower(filter.province)})`)) return false;
+            if (filter.place && !place.includes(lower(filter.place))) return false;
 
-            return true;
+            return inRange(toNumber(m.magnitude), filter.minMagnitude, filter.maxMagnitude)
+                && inRange(toNumber(m.depth), filter.minDepth, filter.maxDepth);
         }
 
-        function createRow(m) {
-            const tr = document.createElement("tr");
-            tr.className = "row-new" + (m.isAlert ? " table-danger" : "");
+        function createSpan(cssClass, text) {
+            const span = document.createElement("span");
+            span.className = cssClass;
+            span.textContent = text;
+            return span;
+        }
 
-            const timeTd = document.createElement("td");
-            timeTd.textContent = m.time;
-
-            const placeTd = document.createElement("td");
-            placeTd.textContent = m.place;
-
-            const magTd = document.createElement("td");
-            magTd.className = "text-end";
-            const badge = document.createElement("span");
-            badge.className = m.badgeClass;
-            badge.textContent = m.magnitude;
-            magTd.appendChild(badge);
-
-            const depthTd = document.createElement("td");
-            depthTd.className = "text-end";
-            depthTd.textContent = m.depth;
-
-            const actionTd = document.createElement("td");
-            actionTd.className = "text-end";
+        function createItem(m) {
             const link = document.createElement("a");
+            link.className = "quake-item row-new" + (m.isAlert ? " quake-alert" : "");
             link.href = detailsUrl + "/" + m.id;
-            link.className = "btn btn-sm btn-outline-primary";
-            link.textContent = "Detay";
-            actionTd.appendChild(link);
 
-            tr.append(timeTd, placeTd, magTd, depthTd, actionTd);
-            return tr;
+            const main = createSpan("quake-main", "");
+            main.append(
+                createSpan("quake-place", m.place),
+                createSpan("quake-meta", `${m.time} · derinlik ${m.depth} km`));
+
+            link.append(createSpan(m.badgeClass, m.magnitude), main, createSpan("quake-arrow", "›"));
+            return link;
         }
 
         const connection = new signalR.HubConnectionBuilder()
@@ -203,15 +417,16 @@
             messages.forEach(m => {
                 updateCards(m);
 
-                // Sadece 1. sayfada ve filtreye uyuyorsa tabloya ekle
+                // Sadece 1. sayfada ve filtreye uyuyorsa listeye ekle
                 if (page === 1 && matchesFilter(m)) {
-                    body.prepend(createRow(m));
+                    document.getElementById("empty-row")?.remove();
+                    body.prepend(createItem(m));
                 }
             });
 
-            // Sayfa boyutunu aşan satırları alttan at
-            while (body.rows.length > pageSize) {
-                body.deleteRow(-1);
+            // Sayfa boyutunu aşanları alttan at
+            while (body.children.length > pageSize) {
+                body.lastElementChild.remove();
             }
         });
 

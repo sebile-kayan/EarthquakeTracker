@@ -9,7 +9,7 @@ html {
 }
 
 .btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-check-input:focus {
-  box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #258cfb;
+  box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #5dcaa5;
 }
 
 html {
@@ -19,6 +19,7 @@ html {
 
 body {
   margin-bottom: 60px;
+  background-color: #f6faf9;
 }
 
 .form-floating > .form-control-plaintext::placeholder, .form-floating > .form-control::placeholder {
@@ -30,32 +31,123 @@ body {
   text-align: start;
 }
 
-/* Büyüklük rozetleri: <4 yeşil, 4-5 sarı, 5-6 turuncu, 6+ kırmızı */
-.mag-badge {
-    display: inline-block;
-    min-width: 3rem;
-    padding: 0.3em 0.6em;
-    border-radius: 0.5rem;
+/* Bağlantı rengi (Bootstrap'in mavisi yerine yeşil) */
+:root,
+[data-bs-theme="light"] {
+    --bs-link-color: #0f6e56;
+    --bs-link-color-rgb: 15, 110, 86;
+    --bs-link-hover-color: #085041;
+    --bs-link-hover-color-rgb: 8, 80, 65;
+}
+
+/* Yazı kutusu seçiliyken yeşil çerçeve */
+.form-control:focus,
+.form-select:focus {
+    border-color: #5dcaa5;
+    box-shadow: 0 0 0 0.2rem rgba(93, 202, 165, 0.35);
+}
+
+/* Kartlar */
+.panel {
+    border: 1px solid #e3efeb;
+    border-radius: 1rem;
+}
+
+/* Açık yeşil ana düğme */
+.btn-mint {
+    background-color: #e1f5ee;
+    border: 1px solid #9fe1cb;
+    border-radius: 0.7rem;
+    color: #085041;
     font-weight: 600;
-    text-align: center;
-    color: #fff;
+}
+
+.btn-mint:hover {
+    background-color: #c9eee0;
+    color: #04342c;
+}
+
+/* İkincil düğme: beyaz zemin, yeşil çerçeve */
+.btn-mint-outline {
+    background-color: #fff;
+    border: 1px solid #9fe1cb;
+    border-radius: 0.7rem;
+    color: #085041;
+}
+
+.btn-mint-outline:hover {
+    background-color: #f1faf7;
+    color: #04342c;
+}
+
+/* Silme işlemi: açık kırmızı */
+.btn-danger-soft {
+    background-color: #fcebeb;
+    border: 1px solid #f09595;
+    border-radius: 0.7rem;
+    color: #791f1f;
+    font-weight: 600;
+}
+
+.btn-danger-soft:hover {
+    background-color: #f7c1c1;
+    color: #501313;
+}
+
+/* Detay sayfasındaki bilgi listesi */
+.min-w-0 {
+    min-width: 0;
+}
+
+.detail-list {
+    display: grid;
+    grid-template-columns: minmax(0, 14rem) minmax(0, 1fr);
+}
+
+.detail-list dt,
+.detail-list dd {
+    margin: 0;
+    padding: 0.6rem 0;
+    border-bottom: 1px solid #e3efeb;
+    overflow-wrap: anywhere;
+}
+
+.detail-list dt {
+    padding-right: 1rem;
+    font-weight: 400;
+    color: var(--bs-secondary-color);
+}
+
+/* Büyüklük rozetleri: <4 yeşil, 4-5 sarı, 5-6 turuncu, 6+ kırmızı (açık tonlar) */
+.mag-badge {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 2.9rem;
+    height: 2.9rem;
+    border-radius: 50%;
+    font-weight: 600;
 }
 
 .mag-low {
-    background-color: #198754;
+    background-color: #eaf3de;
+    color: #27500a;
 }
 
 .mag-moderate {
-    background-color: #ffc107;
-    color: #212529;
+    background-color: #faeeda;
+    color: #633806;
 }
 
 .mag-strong {
-    background-color: #fd7e14;
+    background-color: #f5c4b3;
+    color: #4a1b0c;
 }
 
 .mag-major {
-    background-color: #dc3545;
+    background-color: #f7c1c1;
+    color: #501313;
 }
 
 /* Özet kartları */
@@ -66,23 +158,218 @@ body {
 }
 
 .summary-card .summary-label {
-    font-size: 0.8rem;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
+    font-size: 0.85rem;
     color: var(--bs-secondary-color);
 }
 
-/* SignalR ile gelen yeni satır kısa süre vurgulanır */
+/* Filtre paneli */
+.filter-label {
+    display: block;
+    margin-bottom: 0.4rem;
+    font-size: 0.85rem;
+    color: var(--bs-secondary-color);
+}
+
+#filter-form .form-control,
+#filter-form .form-select {
+    border-color: #d8e8e2;
+    border-radius: 0.7rem;
+}
+
+.chip {
+    display: inline-block;
+    padding: 0.3rem 0.8rem;
+    border: 1px solid #d8e8e2;
+    border-radius: 999px;
+    background-color: #fff;
+    color: inherit;
+    font-size: 0.85rem;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.chip:hover {
+    background-color: #f1faf7;
+}
+
+.chip.active,
+.btn-check:checked + .chip {
+    border-color: #5dcaa5;
+    background-color: #e1f5ee;
+    color: #085041;
+}
+
+.btn-check:focus-visible + .chip {
+    outline: 2px solid #1d9e75;
+    outline-offset: 2px;
+}
+
+/* Uygulanan filtre etiketleri */
+.filter-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.25rem 0.75rem;
+    border-radius: 999px;
+    background-color: #e1f5ee;
+    color: #085041;
+    font-size: 0.85rem;
+    text-decoration: none;
+}
+
+.filter-chip:hover {
+    background-color: #c9eee0;
+}
+
+/* Deprem listesi */
+.quake-item {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid #e3efeb;
+    border-radius: 1rem;
+    background-color: #fff;
+    color: inherit;
+    text-decoration: none;
+}
+
+a.quake-item:hover {
+    border-color: #5dcaa5;
+    color: inherit;
+}
+
+.quake-alert {
+    border-color: #f7c1c1;
+    background-color: #fdf4f4;
+}
+
+.quake-main {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.quake-place,
+.alert-title {
+    overflow-wrap: anywhere;
+}
+
+.quake-meta {
+    font-size: 0.85rem;
+    color: var(--bs-secondary-color);
+}
+
+/* Uyarı satırındaki deprem bağlantısı */
+.alert-title {
+    color: inherit;
+    text-decoration: none;
+}
+
+.alert-title:hover {
+    color: #0f6e56;
+    text-decoration: underline;
+}
+
+/* Bilgi notu */
+.info-note {
+    padding: 0.65rem 1rem;
+    border-radius: 0.8rem;
+    background-color: #e1f5ee;
+    color: #085041;
+}
+
+.info-note-danger {
+    background-color: #fcebeb;
+    color: #791f1f;
+}
+
+/* Mobil filtre düğmesindeki sayı */
+.filter-count {
+    display: inline-block;
+    min-width: 1.5rem;
+    margin-left: 0.4rem;
+    border-radius: 999px;
+    background-color: #0f6e56;
+    color: #fff;
+    font-size: 0.8rem;
+}
+
+.quake-arrow {
+    font-size: 1.4rem;
+    color: var(--bs-secondary-color);
+}
+
+/* Sayfalama */
+.pagination {
+    --bs-pagination-color: #085041;
+    --bs-pagination-hover-color: #04342c;
+    --bs-pagination-active-bg: #0f6e56;
+    --bs-pagination-active-border-color: #0f6e56;
+}
+
+.pagination .page-link {
+    margin: 0 0.1rem;
+    border-radius: 0.5rem;
+}
+
+/* SignalR ile gelen yeni deprem kısa süre vurgulanır */
 @keyframes row-flash {
     from {
         background-color: #fff3cd;
-    }
-
-    to {
-        background-color: transparent;
     }
 }
 
 .row-new {
     animation: row-flash 3s ease-out;
+}
+
+/* Tablet ve telefon: dokunması kolay, iPhone'da yazarken sayfa yakınlaşmasın (16px) */
+@media (max-width: 767.98px) {
+    .form-control,
+    .form-select {
+        font-size: 16px;
+    }
+
+    .chip {
+        padding: 0.45rem 0.9rem;
+    }
+}
+
+/* Telefon: daha sıkı boşluklar */
+@media (max-width: 575.98px) {
+    .quake-item {
+        gap: 0.75rem;
+        padding: 0.65rem 0.75rem;
+    }
+
+    .mag-badge {
+        width: 2.5rem;
+        height: 2.5rem;
+        font-size: 0.9rem;
+    }
+
+    .summary-card .card-body {
+        padding: 0.75rem;
+    }
+
+    .summary-card .summary-value {
+        font-size: 1.5rem;
+    }
+
+    /* Detay listesi tek sütun: başlık üstte, değer altta */
+    .detail-list {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .detail-list dt {
+        padding-bottom: 0;
+        border-bottom: 0;
+        font-size: 0.85rem;
+    }
+
+    .detail-list dd {
+        padding-top: 0.15rem;
+    }
 }

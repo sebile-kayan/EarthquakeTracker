@@ -3,36 +3,32 @@
     ViewData["Title"] = "Canlı Veri";
 }
 
-<h2>Canlı Veri</h2>
+<h2 class="mb-2">Canlı veri</h2>
 
-<div class="alert alert-info">
-    Bu veri veritabanından değil, AFAD'dan geliyor (son 24 saat).
-    Toplam: <strong>@Model.TotalCount</strong> deprem
+<div class="info-note mb-3">
+    Bu liste veritabanından değil, doğrudan AFAD'dan geliyor (son 24 saat).
+    Toplam <strong>@Model.TotalCount</strong> deprem.
 </div>
 
-<table class="table table-sm table-hover">
-    <thead>
-        <tr>
-            <th>Zaman (TR)</th>
-            <th>Yer</th>
-            <th class="text-end">Büyüklük</th>
-            <th class="text-end">Derinlik (km)</th>
-        </tr>
-    </thead>
-    <tbody>
-        @foreach (var earthquake in Model.Items)
-        {
-            //Alertsettings _viewimports'tan geliyor'
-            <tr class="@(earthquake.Magnitude >= AlertSettings.Value.MinMagnitude ? "table-danger" : "")">
-                <td>@earthquake.OccurredAtUtc.ToTurkeyTime().ToString("dd.MM.yyyy HH:mm")</td>
-                <td>@earthquake.Place</td>
-                <td class="text-end">
-                    <span class="@MagnitudeHelper.BadgeClass(earthquake.Magnitude)">@earthquake.Magnitude.ToString("0.0")</span>
-                </td>
-                <td class="text-end">@earthquake.DepthKm.ToString("0.0")</td>
-            </tr>
-        }
-    </tbody>
-</table>
+<div class="d-grid gap-2 mb-3">
+    @if (Model.Items.Count == 0)
+    {
+        <div class="card panel text-center text-muted py-5">
+            <div>Gösterilecek deprem yok.</div>
+        </div>
+    }
+
+    @* AFAD'dan gelen kayıtlar veritabanında olmadığı için detay linki yok. AlertSettings _ViewImports'tan geliyor *@
+    @foreach (var earthquake in Model.Items)
+    {
+        <div class="quake-item @(earthquake.Magnitude >= AlertSettings.Value.MinMagnitude ? "quake-alert" : "")">
+            <span class="@MagnitudeHelper.BadgeClass(earthquake.Magnitude)">@earthquake.Magnitude.ToString("0.0")</span>
+            <span class="quake-main">
+                <span class="quake-place">@earthquake.Place</span>
+                <span class="quake-meta">@earthquake.OccurredAtUtc.ToTurkeyTime().ToString("dd.MM.yyyy HH:mm") · derinlik @earthquake.DepthKm.ToString("0.0") km</span>
+            </span>
+        </div>
+    }
+</div>
 
 <partial name="_Pagination" model="Model" />

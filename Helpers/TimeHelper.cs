@@ -11,4 +11,18 @@ public static class TimeHelper
 			DateTime.SpecifyKind(utcTime, DateTimeKind.Utc),
 			TurkeyTimeZone);
 	}
+
+	// Kullanıcının girdiği Türkiye saatini UTC'ye çevirir filtreleme kısmında
+	public static DateTime ToUtcFromTurkeyTime(this DateTime turkeyTime)
+	{
+		var local = DateTime.SpecifyKind(turkeyTime, DateTimeKind.Unspecified);
+
+		// Eski yaz saati geçişlerinde "var olmayan" bir saat girilirse hata vermesin
+		if (TurkeyTimeZone.IsInvalidTime(local))
+		{
+			local = local.AddHours(1);
+		}
+
+		return TimeZoneInfo.ConvertTimeToUtc(local, TurkeyTimeZone);
+	}
 }
