@@ -19,8 +19,9 @@ public class EarthquakeService
 		_logger = logger;
 	}
 
-	// AFAD'dan çeker, sadece yeni olanları kaydeder, kaydettiği yeni depremleri döner
-	public async Task<List<Earthquake>> SaveNewEarthquakesAsync(CancellationToken cancellationToken = default)
+	// AFAD'dan çeker: yeni olanları kaydeder, AFAD'ın sonradan düzelttiklerini günceller.
+	// Eklenen ve güncellenen depremleri ayrı ayrı döner.
+	public async Task<(List<Earthquake> Added, List<Earthquake> Updated)> SyncEarthquakesAsync(CancellationToken cancellationToken = default)
 	{
 		// 1. AFAD'dan çekme işlemi.(AfadClient çekilen veriyi AfadEvent'e doldurur AfadClient.cs'te)
 		var afadEvents = await _afadClient.FetchLatestAsync(cancellationToken);
@@ -34,34 +35,78 @@ public class EarthquakeService
 
 		if (incomingEarthquakes.Count == 0)
 		{
-			return new List<Earthquake>();
+			return (new List<Earthquake>(), new List<Earthquake>());
 		}
 
-		// 3. Gelenlerden hangileri zaten DB'de var?
+		// 3. Gelenlerden hangileri zaten DB'de var? Güncellenen deprem Uyarısı da gelsin, gerekirse metnini yenileyeceğiz
 		var incomingIds = incomingEarthquakes
 			.Select(e => e.ExternalId)
 			.ToList();
 
-		var existingIds = (await _db.Earthquakes
+		var existing = await _db.Earthquakes
+			.Include(e => e.Alert)
 			.Where(e => incomingIds.Contains(e.ExternalId))
-			.Select(e => e.ExternalId)
-			.ToListAsync(cancellationToken))
-			.ToHashSet();
+			.ToDictionaryAsync(e => e.ExternalId, cancellationToken);
 
-		// 4. Sadece yeni olanları ayır
-		var newEarthquakes = incomingEarthquakes
-			.Where(e => !existingIds.Contains(e.ExternalId))
-			.ToList();
+		// 4. Yeni olanları ve değerleri değişenleri ayır
+		var added = new List<Earthquake>();
+		var updated = new List<Earthquake>();
 
-		// 5. Kaydet
-		_db.Earthquakes.AddRange(newEarthquakes);
+		foreach (var incoming in incomingEarthquakes)
+		{
+			if (!existing.TryGetValue(incoming.ExternalId, out var current))
+			{
+				added.Add(incoming);
+			}
+			else if (ApplyChanges(current, incoming))
+			{
+				updated.Add(current);
+			}
+		}
+
+		// 5. Kaydet (ekleme, güncelleme ve uyarı metinleri tek seferde)
+		_db.Earthquakes.AddRange(added);
 		await _db.SaveChangesAsync(cancellationToken);
 
 		_logger.LogInformation(
-		"AFAD'dan {IncomingCount} deprem geldi, {NewCount} tanesi yeni kaydedildi.",
-		incomingEarthquakes.Count, newEarthquakes.Count);
+			"AFAD'dan {IncomingCount} deprem geldi: {NewCount} yeni, {UpdatedCount} güncellendi.",
+			incomingEarthquakes.Count, added.Count, updated.Count);
 
-		return newEarthquakes;
+		return (added, updated);
+	}
+
+	// AFAD'daki değerler kayıttakinden farklıysa kaydı günceller ve true döner.
+	// NotifiedAtUtc'ye dokunulmaz: güncellenen deprem için ikinci kez mail gitmez.
+	private static bool ApplyChanges(Earthquake current, Earthquake incoming)
+	{
+		var changed = current.Magnitude != incoming.Magnitude
+			|| current.DepthKm != incoming.DepthKm
+			|| current.Latitude != incoming.Latitude
+			|| current.Longitude != incoming.Longitude
+			|| current.OccurredAtUtc != incoming.OccurredAtUtc
+			|| current.Place != incoming.Place
+			|| current.Province != incoming.Province;
+
+		if (!changed)
+		{
+			return false;
+		}
+
+		current.Magnitude = incoming.Magnitude;
+		current.DepthKm = incoming.DepthKm;
+		current.Latitude = incoming.Latitude;
+		current.Longitude = incoming.Longitude;
+		current.OccurredAtUtc = incoming.OccurredAtUtc;
+		current.Place = incoming.Place;
+		current.Province = incoming.Province;
+
+		// Uyarı metni büyüklüğü ve yeri içeriyor, o da güncel kalsın
+		if (current.Alert != null)
+		{
+			current.Alert.Message = AlertService.BuildMessage(current);
+		}
+
+		return true;
 	}
 
 	// Ekranda değerler tek ondalıkla gösteriliyor. Gerçek değer 7.04 ise ekranda 7.0 görünür;

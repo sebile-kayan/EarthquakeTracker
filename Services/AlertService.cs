@@ -101,7 +101,8 @@ public class AlertService
 	}
 
 
-	private static string BuildMessage(Earthquake earthquake)
+	// Deprem güncellenince EarthquakeService de aynı metni kullanır
+	public static string BuildMessage(Earthquake earthquake)
 	{
 		var message = $"{earthquake.Magnitude:0.0} büyüklüğünde deprem: {earthquake.Place}";
 

@@ -415,12 +415,28 @@
 
         // Aynı deprem listede varsa kaldırır, yenisini zaman sırasındaki yerine koyar
         function insertItem(item) {
-            body.querySelector(`[data-external-id="${CSS.escape(item.dataset.externalId)}"]`)?.remove();
+            findItem(item.dataset.externalId)?.remove();
 
             const older = [...body.querySelectorAll(".quake-item")]
                 .find(el => el.dataset.time < item.dataset.time);
 
             body.insertBefore(item, older ?? null);
+        }
+
+        function findItem(externalId) {
+            return body.querySelector(`[data-external-id="${CSS.escape(externalId)}"]`);
+        }
+
+        function showItem(m) {
+            document.getElementById("empty-row")?.remove();
+            insertItem(createItem(m));
+        }
+
+        // Sayfa boyutunu aşanları alttan at
+        function trimList() {
+            while (body.children.length > pageSize) {
+                body.lastElementChild.remove();
+            }
         }
 
         const connection = new signalR.HubConnectionBuilder()
@@ -433,15 +449,28 @@
             // Sadece 1. sayfada ve filtreye uyanlar listeye eklenir
             if (page !== 1) return;
 
-            messages.filter(matchesFilter).forEach(m => {
-                document.getElementById("empty-row")?.remove();
-                insertItem(createItem(m));
+            messages.filter(matchesFilter).forEach(showItem);
+            trimList();
+        });
+
+        // AFAD'ın sonradan düzelttiği depremler
+        connection.on("UpdatedEarthquakes", messages => {
+            messages.forEach(m => {
+                const current = findItem(m.externalId);
+
+                // Artık filtreye uymuyorsa listeden kaldır
+                if (!matchesFilter(m)) {
+                    current?.remove();
+                    return;
+                }
+
+                // Listede varsa yenile; yoksa (filtreye yeni uyduysa) yalnızca 1. sayfaya ekle
+                if (current || page === 1) {
+                    showItem(m);
+                }
             });
 
-            // Sayfa boyutunu aşanları alttan at
-            while (body.children.length > pageSize) {
-                body.lastElementChild.remove();
-            }
+            trimList();
         });
 
         // Özet kartları: her job çalışmasında veritabanındaki güncel değerler gelir

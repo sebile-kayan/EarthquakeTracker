@@ -10,9 +10,9 @@ using Microsoft.Extensions.Options;
 
 namespace EarthquakeTracker.Jobs;
 
-// AFAD'dan depremleri çekip yenileri kaydeden arka plan job'ı. "Ne zaman" değil "ne yapılacak" sorusunun cevabı. Hangfire: "Ne zaman ve hangi thread'de" sorusunu çözer
+// AFAD'dan depremleri çekip yenileri kaydeden, değişenleri güncelleyen arka plan job'ı. "Ne zaman" değil "ne yapılacak" sorusunun cevabı. Hangfire: "Ne zaman ve hangi thread'de" sorusunu çözer
 // Kim çağırırsa çağırsın (buton, zamanlayıcı) aynı iş yapılır.
-// Yeni deprem varsa açık tarayıcılara SignalR ile haber verir, bitince arkasından CheckAlertsJob çalışır.
+// Yeni ya da güncellenen deprem varsa açık tarayıcılara SignalR ile haber verir, bitince arkasından CheckAlertsJob çalışır.
 public class FetchEarthquakesJob
 {
 	private readonly EarthquakeService _earthquakeService;
@@ -43,9 +43,11 @@ public class FetchEarthquakesJob
 	{
 		_logger.LogInformation("Deprem çekme job'ı başladı.");
 
-		var newEarthquakes = await _earthquakeService.SaveNewEarthquakesAsync(cancellationToken);
+		var (added, updated) = await _earthquakeService.SyncEarthquakesAsync(cancellationToken);
 
-		await NotifyBrowsersAsync(newEarthquakes, cancellationToken);
+		// Sunucudaki mesaj adları tarayıcıdaki dinleyicilerle aynı olmalı (Index.cshtml)
+		await NotifyBrowsersAsync("NewEarthquakes", added, cancellationToken);
+		await NotifyBrowsersAsync("UpdatedEarthquakes", updated, cancellationToken);
 
 		// Yeni deprem olmasa da gönderilir: silinen ya da 24 saati dolan kayıtlar sayaçlara yansısın
 		await _summaryNotifier.SendAsync(cancellationToken);
@@ -62,21 +64,21 @@ public class FetchEarthquakesJob
 				job => job.RunAsync(CancellationToken.None));
 		}
 
-		_logger.LogInformation("Deprem çekme job'ı bitti. {NewCount} yeni deprem kaydedildi.", newEarthquakes.Count);
+		_logger.LogInformation("Deprem çekme job'ı bitti. {NewCount} yeni, {UpdatedCount} güncellenen deprem.", added.Count, updated.Count);
 
-		return newEarthquakes.Count;
+		return added.Count;
 	}
 
-	// Yeni depremleri açık olan bütün tarayıcılara gönderir.
+	// Depremleri verilen mesaj adıyla açık olan bütün tarayıcılara gönderir.
 	// Veri zaten kaydedildiği için gönderim hata verirse job'ı başarısız saymayız.
-	private async Task NotifyBrowsersAsync(List<Entities.Earthquake> newEarthquakes, CancellationToken cancellationToken)
+	private async Task NotifyBrowsersAsync(string messageName, List<Entities.Earthquake> earthquakes, CancellationToken cancellationToken)
 	{
-		if (newEarthquakes.Count == 0)
+		if (earthquakes.Count == 0)
 		{
 			return;
 		}
 
-		var messages = newEarthquakes
+		var messages = earthquakes
 			.OrderBy(e => e.OccurredAtUtc)
 			.Select(e => new NewEarthquakeMessage(
 				e.Id,
@@ -91,12 +93,12 @@ public class FetchEarthquakesJob
 
 		try
 		{
-			//Clients.All: Bağlı olan herkese gider. "NewEarthquakes" mesajın adı, tarayıcıdaki dinleyici aynı adı kullanacak.
-			await _hubContext.Clients.All.SendAsync("NewEarthquakes", messages, cancellationToken);
+			//Clients.All: Bağlı olan herkese gider.
+			await _hubContext.Clients.All.SendAsync(messageName, messages, cancellationToken);
 		}
 		catch (Exception ex)
 		{
-			_logger.LogWarning(ex, "SignalR ile yeni depremler tarayıcılara gönderilemedi.");
+			_logger.LogWarning(ex, "SignalR ile {MessageName} mesajı tarayıcılara gönderilemedi.", messageName);
 		}
 	}
 }
