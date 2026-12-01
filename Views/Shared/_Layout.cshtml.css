@@ -7,8 +7,8 @@ a.navbar-brand {
   word-break: break-all;
 }
 
-a {
-  color: #0077cc;
+.footer a {
+  color: #0f6e56;
 }
 
 .btn-primary {
@@ -39,10 +39,9 @@ button.accept-policy {
   line-height: inherit;
 }
 
+/* Alt bilgi sayfanın en altında durur, dar ekranda satır atlar */
 .footer {
-  position: absolute;
-  bottom: 0;
-  width: 100%;
-  white-space: nowrap;
-  line-height: 60px;
+  margin-top: auto;
+  padding: 1rem 0;
+  font-size: 0.85rem;
 }

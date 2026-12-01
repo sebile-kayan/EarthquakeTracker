@@ -1,0 +1,72 @@
+@inject Microsoft.Extensions.Options.IOptions<JobOptions> JobSettings
+@{
+    ViewData["Title"] = "Hakkında";
+
+    // Süreler ayarlardan okunur: appsettings değişirse bu sayfa da doğru kalır
+    var jobs = JobSettings.Value;
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-9">
+        <h2>Hakkında</h2>
+
+        <div class="info-note info-note-danger mb-3">
+            <strong>Bu site resmi bir deprem uyarı sistemi değildir.</strong>
+            Acil durumda <strong>112</strong>'yi arayın ve resmi kurumların duyurularını takip edin.
+        </div>
+
+        <section class="card panel mb-3">
+            <div class="card-body">
+                <h5>Veri kaynağı</h5>
+                <p>
+                    Kaynak: <strong>T.C. İçişleri Bakanlığı Afet ve Acil Durum Yönetimi Başkanlığı Deprem Dairesi Başkanlığı</strong>
+                    (<a href="https://deprem.afad.gov.tr/" target="_blank" rel="noopener">deprem.afad.gov.tr</a>).
+                    Bu site AFAD'a ait değildir ve AFAD ile bir bağlantısı yoktur.
+                </p>
+                <ul class="mb-0">
+                    <li>Yeni depremler yaklaşık dakikada bir kontrol edilir.</li>
+                    <li>Bir deprem kaydedildikten sonra AFAD değerlerini düzeltirse bu sitedeki kayıt güncellenmez. Kesin bilgi için AFAD'a bakın.</li>
+                    <li>@jobs.RetentionDays günden eski depremler silinir.</li>
+                </ul>
+            </div>
+        </section>
+
+        <section class="card panel mb-3">
+            <div class="card-body">
+                <h5>Sorumluluk reddi</h5>
+                <p class="mb-0">
+                    Veriler yalnızca bilgilendirme amaçlıdır. Gecikme, eksiklik ya da hata olabilir; site veya e-posta
+                    bildirimleri kesintiye uğrayabilir. Güvenlikle ilgili kararlarınızı bu siteye dayandırmayın.
+                </p>
+            </div>
+        </section>
+
+        <section id="gizlilik" class="card panel">
+            <div class="card-body">
+                <h5>Gizlilik: hangi bilgileri tutuyoruz?</h5>
+
+                <h6 class="mt-3">E-posta bildirimine abone olursanız</h6>
+                <ul>
+                    <li>E-posta adresiniz, seçtiğiniz il ve büyüklük, kayıt ve onay zamanı, size gönderilen onay maili sayısı saklanır.</li>
+                    <li>Bu bilgiler yalnızca deprem bildirimi göndermek için kullanılır.</li>
+                    <li>E-postalar Brevo adlı gönderim servisi üzerinden iletilir; adresiniz bu amaçla Brevo ile paylaşılır.</li>
+                    <li>Onaylanmayan kayıtlar @jobs.UnconfirmedRetentionDays gün sonra silinir.</li>
+                    <li>Maildeki "Abonelikten çık" linkiyle kaydınız silinir.</li>
+                </ul>
+
+                <h6>Çerezler</h6>
+                <ul>
+                    <li><code>read-alerts</code>: hangi uyarıları okuduğunuzu tarayıcınızda tutar (en fazla 1 yıl).</li>
+                    <li>Form güvenliği ve işlem sonrası mesajlar için zorunlu çerezler kullanılır.</li>
+                    <li>Reklam ya da takip çerezi kullanılmaz.</li>
+                </ul>
+
+                <h6>Diğer</h6>
+                <ul class="mb-0">
+                    <li>Formun kötüye kullanılmasını önlemek için IP adresiniz kısa süreliğine sunucu belleğinde sayılır.</li>
+                    <li>Canlı güncelleme kodu cdnjs.cloudflare.com adresinden yüklenir. "Haritada aç" düğmesine basarsanız Google Haritalar'a gidersiniz.</li>
+                </ul>
+            </div>
+        </section>
+    </div>
+</div>

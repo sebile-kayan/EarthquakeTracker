@@ -90,7 +90,7 @@ public class AfadClient
 		return "apiv2/event/filter?" + string.Join("&", parameters);
 	}
 
-	// AFAD tarihi "2026-11-20 07:41:31" biçiminde ister. Boşluk ve ':' adreste kodlanmalı.
+	// AFAD tarihi UTC ve "2026-11-20T07:41:31" biçiminde ister. ':' adreste kodlanmalı.
 	private static string Encode(DateTime utc) =>
-		Uri.EscapeDataString(utc.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture));
+		Uri.EscapeDataString(utc.ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture));
 }

@@ -36,7 +36,7 @@
 @if (Model.TotalPages > 1)
 {
     <!-- Dar ekranda yalnızca oklar ve bulunulan sayfa görünür (d-none d-sm-*) -->
-    <div class="d-flex flex-wrap justify-content-center justify-content-sm-between align-items-center gap-3 mb-4">
+    <div class="d-flex flex-wrap justify-content-center align-items-center gap-3 mb-4">
         <nav aria-label="Sayfalar">
             <ul class="pagination flex-wrap mb-0">
                 <li class="page-item @(Model.HasPreviousPage ? "" : "disabled")">
