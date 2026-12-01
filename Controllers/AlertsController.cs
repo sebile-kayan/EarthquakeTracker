@@ -15,36 +15,42 @@ public class AlertsController : Controller
 	// GET /Alerts?onlyUnread=true&page=2
 	public async Task<IActionResult> Index(bool onlyUnread = false, int page = 1, CancellationToken cancellationToken = default)
 	{
-		var result = await _alertService.GetAlertsAsync(onlyUnread, page, cancellationToken);
+		var readAlerts = ReadAlerts.FromRequest(Request);
+
+		var result = await _alertService.GetAlertsAsync(readAlerts, onlyUnread, page, cancellationToken);
 
 		ViewData["OnlyUnread"] = onlyUnread;
 
 		return View(result);
 	}
 
-	// POST /Alerts/MarkAsRead/5
+	// POST /Alerts/MarkAsRead/5    Yalnızca bu ziyaretçinin çerezini günceller, veritabanı değişmez
 	[HttpPost]
 	[ValidateAntiForgeryToken]
 	public async Task<IActionResult> MarkAsRead(int id, string? returnUrl, CancellationToken cancellationToken)
 	{
-		var found = await _alertService.MarkAsReadAsync(id, cancellationToken);
-
-		if (!found)
+		if (!await _alertService.ExistsAsync(id, cancellationToken))
 		{
 			return NotFound();
 		}
 
+		var readAlerts = ReadAlerts.FromRequest(Request);
+		readAlerts.Mark(id);
+		readAlerts.Save(Response);
+
 		return RedirectBack(returnUrl);
 	}
 
-	// POST /Alerts/MarkAllAsRead
+	// POST /Alerts/MarkAllAsRead    Yalnızca bu ziyaretçi için
 	[HttpPost]
 	[ValidateAntiForgeryToken]
 	public async Task<IActionResult> MarkAllAsRead(string? returnUrl, CancellationToken cancellationToken)
 	{
-		var updatedCount = await _alertService.MarkAllAsReadAsync(cancellationToken);
+		var readAlerts = ReadAlerts.FromRequest(Request);
+		readAlerts.MarkAll(await _alertService.GetLatestIdAsync(cancellationToken));
+		readAlerts.Save(Response);
 
-		TempData[TempDataKeys.Success] = $"{updatedCount} uyarı okundu olarak işaretlendi.";
+		TempData[TempDataKeys.Success] = "Bütün uyarılar okundu olarak işaretlendi.";
 
 		return RedirectBack(returnUrl);
 	}

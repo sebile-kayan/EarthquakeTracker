@@ -36,9 +36,6 @@ namespace EarthquakeTracker.Migrations
                     b.Property<int>("EarthquakeId")
                         .HasColumnType("int");
 
-                    b.Property<bool>("IsRead")
-                        .HasColumnType("bit");
-
                     b.Property<string>("Message")
                         .IsRequired()
                         .HasMaxLength(250)

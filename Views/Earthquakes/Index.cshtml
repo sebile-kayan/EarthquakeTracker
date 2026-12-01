@@ -3,6 +3,10 @@
 @{
     ViewData["Title"] = "Depremler";
 
+    // Okunmamış uyarı sayısı ziyaretçiye özeldir (tarayıcısındaki çereze göre)
+    var readAlerts = ReadAlerts.FromRequest(Context.Request);
+    var unreadCount = Model.Summary.AlertIds.Count(id => !readAlerts.IsRead(id));
+
     var filter = Model.Filter;
     var range = filter.Range ?? "";
     var invariant = CultureInfo.InvariantCulture;
@@ -130,8 +134,8 @@
         <div class="card panel summary-card h-100">
             <div class="card-body">
                 <div class="summary-label">Okunmamış uyarı</div>
-                <div class="summary-value @(Model.Summary.UnreadAlertCount > 0 ? "text-danger" : "")" id="count-unread">
-                    @Model.Summary.UnreadAlertCount
+                <div class="summary-value @(unreadCount > 0 ? "text-danger" : "")" id="count-unread">
+                    @unreadCount
                 </div>
                 <a asp-controller="Alerts" asp-action="Index" asp-route-onlyUnread="true" class="small">Uyarılara git</a>
             </div>
@@ -358,9 +362,18 @@
             document.getElementById("max-place").textContent = s.maxPlace;
             document.getElementById("count-total").textContent = s.totalCount;
 
+            const unreadCount = countUnread(s.alertIds);
             const unread = document.getElementById("count-unread");
-            unread.textContent = s.unreadAlertCount;
-            unread.classList.toggle("text-danger", s.unreadAlertCount > 0);
+            unread.textContent = unreadCount;
+            unread.classList.toggle("text-danger", unreadCount > 0);
+        }
+
+        // Bu tarayıcının okumadığı uyarı sayısı. Çerez biçimi Helpers/ReadAlerts.cs ile aynı: "sınırId.id.id"
+        function countUnread(alertIds) {
+            const cookie = document.cookie.match(/(?:^|; )read-alerts=([^;]*)/);
+            const [upToId = 0, ...readIds] = cookie ? cookie[1].split(".").map(Number) : [];
+
+            return alertIds.filter(id => id > upToId && !readIds.includes(id)).length;
         }
 
         // Sayfadaki filtreye uyuyor mu? Uymayan deprem listeye eklenmez

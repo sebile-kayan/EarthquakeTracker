@@ -164,7 +164,7 @@ public class EarthquakeService
 			Last24HoursCount = await last24Hours.CountAsync(cancellationToken),
 			Last24HoursMaxMagnitude = strongest?.Magnitude,
 			Last24HoursMaxPlace = strongest?.Place,
-			UnreadAlertCount = await _db.Alerts.CountAsync(a => !a.IsRead, cancellationToken),
+			AlertIds = await _db.Alerts.Select(a => a.Id).ToListAsync(cancellationToken),
 			TotalCount = await _db.Earthquakes.CountAsync(cancellationToken)
 		};
 	}

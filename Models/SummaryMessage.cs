@@ -5,5 +5,5 @@ public record SummaryMessage(
 	int Last24HoursCount,
 	string MaxMagnitude,
 	string MaxPlace,
-	int UnreadAlertCount,
+	List<int> AlertIds, // okunmamış sayısını her tarayıcı kendi çerezine göre hesaplar
 	int TotalCount);

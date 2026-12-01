@@ -58,11 +58,18 @@
 
                 @if (Model.Alert != null)
                 {
-                    <div class="@(Model.Alert.IsRead ? "info-note" : "info-note info-note-danger")">
-                        <strong>@Model.Alert.Message</strong><br />
+                    var isRead = ReadAlerts.FromRequest(Context.Request).IsRead(Model.Alert.Id);
+
+                    <div class="@(Model.Magnitude >= AlertSettings.Value.MinMagnitude ? "info-note info-note-danger" : "info-note")">
+                        <strong>@Model.Alert.Message</strong>
+                        @if (!isRead)
+                        {
+                            <span class="tag-new">Yeni</span>
+                        }
+                        <br />
                         <small>
                             @Model.Alert.CreatedAtUtc.ToTurkeyTime().ToString("dd.MM.yyyy HH:mm")
-                            · @(Model.Alert.IsRead ? "Okundu" : "Okunmadı")
+                            · @(isRead ? "Okundu" : "Okunmadı")
                         </small>
                     </div>
                 }

@@ -46,7 +46,6 @@ public class AlertService
 			{
 				Earthquake = earthquake,
 				Message = BuildMessage(earthquake),
-				IsRead = false,
 				CreatedAtUtc = now
 			})
 			.ToList();
@@ -69,49 +68,36 @@ public class AlertService
 	}
 
 
-	// Uyarıları listeler: okunmamışlar üstte, sonra en yeni deprem üstte
-	public async Task<PagedResult<Alert>> GetAlertsAsync(bool onlyUnread, int page, CancellationToken cancellationToken = default)
+	// Uyarıları listeler: bu ziyaretçinin okumadıkları üstte, sonra en yeni deprem üstte
+	public async Task<PagedResult<Alert>> GetAlertsAsync(ReadAlerts readAlerts, bool onlyUnread, int page, CancellationToken cancellationToken = default)
 	{
+		var upToId = readAlerts.UpToId;
+		var readIds = readAlerts.Ids;
+
 		IQueryable<Alert> query = _db.Alerts
 			.AsNoTracking()
 			.Include(a => a.Earthquake);
 
 		if (onlyUnread)
 		{
-			query = query.Where(a => !a.IsRead);
+			query = query.Where(a => a.Id > upToId && !readIds.Contains(a.Id));
 		}
 
 		return await query
-			.OrderBy(a => a.IsRead)
+			.OrderBy(a => a.Id <= upToId || readIds.Contains(a.Id))
 			.ThenByDescending(a => a.Earthquake.OccurredAtUtc)
 			.ToPagedResultAsync(page, cancellationToken: cancellationToken);
 	}
 
-	// Tek bir uyarıyı okundu yapar. Uyarı bulunamazsa false döner.
-	public async Task<bool> MarkAsReadAsync(int id, CancellationToken cancellationToken = default)
+	public async Task<bool> ExistsAsync(int id, CancellationToken cancellationToken = default)
 	{
-		var alert = await _db.Alerts.FirstOrDefaultAsync(a => a.Id == id, cancellationToken);
-
-		if (alert == null)
-		{
-			return false;
-		}
-
-		if (!alert.IsRead)
-		{
-			alert.IsRead = true;
-			await _db.SaveChangesAsync(cancellationToken);
-		}
-
-		return true;
+		return await _db.Alerts.AnyAsync(a => a.Id == id, cancellationToken);
 	}
 
-	// Okunmamış bütün uyarıları tek SQL ile okundu yapar. Kaç tane güncellendiğini döner.
-	public async Task<int> MarkAllAsReadAsync(CancellationToken cancellationToken = default)
+	// En son açılan uyarının id'si (hiç uyarı yoksa 0)
+	public async Task<int> GetLatestIdAsync(CancellationToken cancellationToken = default)
 	{
-		return await _db.Alerts
-			.Where(a => !a.IsRead)
-			.ExecuteUpdateAsync(setters => setters.SetProperty(a => a.IsRead, true), cancellationToken);
+		return await _db.Alerts.MaxAsync(a => (int?)a.Id, cancellationToken) ?? 0;
 	}
 
 

@@ -32,7 +32,7 @@ public class LiveSummaryNotifier
 				summary.Last24HoursCount,
 				summary.Last24HoursMaxMagnitude?.ToString("0.0") ?? "-",
 				summary.Last24HoursMaxPlace ?? "kayıt yok",
-				summary.UnreadAlertCount,
+				summary.AlertIds,
 				summary.TotalCount);
 
 			await _hubContext.Clients.All.SendAsync("SummaryUpdated", message, cancellationToken);
