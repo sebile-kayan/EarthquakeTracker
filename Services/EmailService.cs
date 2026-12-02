@@ -1,6 +1,7 @@
 ﻿using EarthquakeTracker.Exceptions;
 using EarthquakeTracker.Options;
 using Microsoft.Extensions.Options;
+using System.Text.RegularExpressions;
 
 namespace EarthquakeTracker.Services;
 
@@ -50,6 +51,8 @@ public class EmailService
 		if (!response.IsSuccessStatusCode)
 		{
 			var body = await response.Content.ReadAsStringAsync(cancellationToken);
+			// Cevapta e-posta adresi geçerse loga ve Hangfire paneline yazılmasın
+			body = Regex.Replace(body, @"[^\s""'<>]+@[^\s""'<>]+", "***");
 			_logger.LogError("Mail gönderilemedi. Durum: {StatusCode}, Cevap: {Body}", (int)response.StatusCode, body);
 
 			// Hatayı yutmuyoruz: ileride job içinde çağrılınca Hangfire tekrar dener

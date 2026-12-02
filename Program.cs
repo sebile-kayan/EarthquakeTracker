@@ -8,10 +8,17 @@ using Hangfire;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Serilog;
 using System.Net;
 using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// ---------- Loglama ----------
+// Bütün ILogger kayıtları Serilog'a gider; nereye yazılacağı appsettings.json "Serilog" bölümünde
+builder.Host.UseSerilog((context, services, configuration) => configuration
+	.ReadFrom.Configuration(context.Configuration)
+	.ReadFrom.Services(services));
 
 var connectionString = builder.Configuration.GetConnectionString("Default");
 

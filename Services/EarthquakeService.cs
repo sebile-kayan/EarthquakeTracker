@@ -54,11 +54,11 @@ public class EarthquakeService
 
 		foreach (var incoming in incomingEarthquakes)
 		{
-			if (!existing.TryGetValue(incoming.ExternalId, out var current))
+			if (!existing.TryGetValue(incoming.ExternalId, out var current)) //o depremin kaydı yoksa
 			{
 				added.Add(incoming);
 			}
-			else if (ApplyChanges(current, incoming))
+			else if (ApplyChanges(current, incoming)) // o depremin kaydı zaten varsa günceller değerini
 			{
 				updated.Add(current);
 			}
